@@ -80,10 +80,9 @@ desktop configuration end to end. It succeeded in 2m50s and produced a 14 MB rel
 ### Continuous integration
 
 `.github/workflows/ci.yml` runs two jobs: frontend checks on `ubuntu-latest` and the Rust format/test
-job on `ubuntu-24.04` with the Tauri system packages installed. The workflow was added with this
-milestone and has not been executed on GitHub Actions yet, so the first pull request is its
-validation run. If a runner image changes package names, update the apt list in the workflow and this
-document together.
+job on `ubuntu-24.04` with the Tauri system packages installed. Both jobs passed on the first run
+(workflow run 51118560724, pull request #1). If a runner image changes package names, update the apt
+list in the workflow and this document together.
 
 ## 4. Database
 
