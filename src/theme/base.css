@@ -1,0 +1,109 @@
+/* Base reset and application-wide typography for SONO. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background-color: var(--sono-color-bg);
+  color: var(--sono-color-text);
+  font-family: var(--sono-font-family);
+  font-size: var(--sono-font-size-sm);
+  font-weight: var(--sono-font-weight-regular);
+  line-height: var(--sono-line-height-normal);
+  letter-spacing: var(--sono-tracking-normal);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  overflow: hidden;
+}
+
+h1,
+h2,
+h3,
+h4,
+p {
+  margin: 0;
+  font-weight: var(--sono-font-weight-regular);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+ul,
+ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+a {
+  color: var(--sono-color-accent-strong);
+  text-decoration-color: var(--sono-color-border-strong);
+  text-underline-offset: 2px;
+}
+
+:focus-visible {
+  outline: 1px solid var(--sono-color-accent-strong);
+  outline-offset: 2px;
+  border-radius: var(--sono-radius-sm);
+}
+
+::selection {
+  background-color: rgba(255, 255, 255, 0.18);
+  color: var(--sono-color-text);
+}
+
+/* Thin scrollbars keep the chrome minimal. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: rgba(255, 255, 255, 0.14);
+  border-radius: var(--sono-radius-pill);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(255, 255, 255, 0.24);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

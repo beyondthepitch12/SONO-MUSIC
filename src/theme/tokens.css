@@ -1,0 +1,91 @@
+/**
+ * SONO design tokens.
+ *
+ * Single source of truth for colour, type, spacing, radii, motion, and layout.
+ * Components must consume these variables instead of hard-coded values so the
+ * visual identity stays consistent. See docs/DESIGN_SYSTEM.md.
+ */
+
+:root {
+  color-scheme: dark;
+
+  /* ---------- Brand palette ---------- */
+  --sono-color-bg: #0b0b0b;
+  --sono-color-surface: #1e1e1e;
+  --sono-color-surface-hover: #262626;
+  --sono-color-text: #ffffff;
+  --sono-color-text-muted: #a0a0a0;
+  --sono-color-accent: #e6e6e6;
+  --sono-color-accent-strong: #ffffff;
+
+  /* Functional tones — used for real states only, never for decoration. */
+  --sono-color-danger: #e0604f;
+  --sono-color-success: #7fb08a;
+
+  /* Derived strokes and overlays keep the palette monochrome. */
+  --sono-color-border: rgba(255, 255, 255, 0.08);
+  --sono-color-border-strong: rgba(255, 255, 255, 0.16);
+  --sono-color-overlay: rgba(255, 255, 255, 0.04);
+  --sono-color-overlay-hover: rgba(255, 255, 255, 0.07);
+  --sono-color-scrim: rgba(0, 0, 0, 0.6);
+
+  /* ---------- Typography ---------- */
+  --sono-font-family:
+    'Montserrat Variable', 'Montserrat', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --sono-font-size-2xs: 0.625rem; /* 10px */
+  --sono-font-size-xs: 0.6875rem; /* 11px */
+  --sono-font-size-sm: 0.8125rem; /* 13px */
+  --sono-font-size-md: 0.9375rem; /* 15px */
+  --sono-font-size-lg: 1.125rem; /* 18px */
+  --sono-font-size-xl: 1.5rem; /* 24px */
+  --sono-font-size-2xl: 2rem; /* 32px */
+
+  --sono-font-weight-regular: 400;
+  --sono-font-weight-medium: 500;
+  --sono-font-weight-semibold: 600;
+
+  --sono-line-height-tight: 1.2;
+  --sono-line-height-normal: 1.5;
+  --sono-line-height-relaxed: 1.65;
+
+  --sono-tracking-wordmark: 0.42em;
+  --sono-tracking-label: 0.16em;
+  --sono-tracking-wide: 0.08em;
+  --sono-tracking-normal: 0.01em;
+
+  /* ---------- Spacing (4px base) ---------- */
+  --sono-space-1: 0.25rem;
+  --sono-space-2: 0.5rem;
+  --sono-space-3: 0.75rem;
+  --sono-space-4: 1rem;
+  --sono-space-5: 1.5rem;
+  --sono-space-6: 2rem;
+  --sono-space-7: 2.5rem;
+  --sono-space-8: 3rem;
+  --sono-space-9: 4rem;
+
+  /* ---------- Radii ---------- */
+  --sono-radius-sm: 6px;
+  --sono-radius-md: 10px;
+  --sono-radius-lg: 16px;
+  --sono-radius-pill: 999px;
+
+  /* ---------- Motion ---------- */
+  --sono-duration-fast: 120ms;
+  --sono-duration-base: 200ms;
+  --sono-ease-standard: cubic-bezier(0.2, 0, 0.2, 1);
+
+  /* ---------- Layout ---------- */
+  --sono-sidebar-width: 240px;
+  --sono-panel-width: 320px;
+  --sono-player-height: 92px;
+  --sono-content-max-width: 1200px;
+  --sono-control-size: 32px;
+
+  /* ---------- Elevation ---------- */
+  --sono-shadow-panel: 0 16px 48px rgba(0, 0, 0, 0.45);
+
+  /* ---------- Layers ---------- */
+  --sono-z-player: 20;
+  --sono-z-panel: 10;
+}

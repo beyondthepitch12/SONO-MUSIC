@@ -1,0 +1,29 @@
+.sono-empty {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sono-space-3);
+  max-width: 34rem;
+  padding: var(--sono-space-7) 0;
+}
+
+.sono-empty__title {
+  font-size: var(--sono-font-size-lg);
+  font-weight: var(--sono-font-weight-medium);
+  letter-spacing: var(--sono-tracking-wide);
+  line-height: var(--sono-line-height-tight);
+  color: var(--sono-color-text);
+}
+
+.sono-empty__description {
+  font-size: var(--sono-font-size-sm);
+  line-height: var(--sono-line-height-relaxed);
+  color: var(--sono-color-text-muted);
+}
+
+.sono-empty__note {
+  font-size: var(--sono-font-size-2xs);
+  letter-spacing: var(--sono-tracking-label);
+  text-transform: uppercase;
+  color: var(--sono-color-text-muted);
+  opacity: 0.78;
+}
