@@ -11,6 +11,9 @@ export type SonoErrorCode =
   | 'storage-unavailable'
   | 'platform-unavailable'
   | 'unsupported-operation'
+  | 'import-in-progress'
+  | 'artwork-not-found'
+  | 'unsupported-file'
   | 'unknown';
 
 export interface SonoErrorOptions {

@@ -7,7 +7,7 @@ the documentation is updated. Do not start the next milestone while the current 
 
 - Repository created with a placeholder README.
 
-## Milestone 1 — Foundation (this milestone)
+## Milestone 1 — Foundation (done)
 
 **Scope**
 
@@ -27,9 +27,10 @@ the documentation is updated. Do not start the next milestone while the current 
 - The shell renders with no fake content; unfinished areas name their milestone.
 - Documentation matches the code.
 
-**Status:** complete, pending review. Windows packaging was not executed (no Windows host available).
+**Status:** complete on branch `milestone-1-foundation` (pull request #1, awaiting review). Windows
+packaging was not executed; no Windows host was available.
 
-## Milestone 2 — Local library and metadata
+## Milestone 2 — Local library and metadata (this milestone)
 
 **Scope**
 
@@ -47,6 +48,31 @@ the documentation is updated. Do not start the next milestone while the current 
 - Library survives restart; deleting a file surfaces as missing rather than silently disappearing.
 - Search returns local results with correct ranking and no fabricated entries.
 - Tests cover the repository layer and the metadata mapping; docs updated.
+
+**Status:** implementation complete on branch `milestone-2-local-library`, awaiting review.
+
+Delivered:
+
+- Rust library module (`src-tauri/src/library`): recursive discovery, per-file error isolation,
+  Lofty-based tag and audio-property extraction, artwork extraction into a cache directory keyed by
+  content hash, and a rescan that updates changed files and marks vanished ones missing.
+- Schema v2 with metadata columns, indexes, folder scan bookkeeping, and an upgrade test from v1.
+- Repository queries for tracks (search, sort, pagination), album and artist grouping, and folder
+  management.
+- Nine Tauri commands plus an import-progress event; the UI reads only typed `Result` values.
+- Frontend library module: validated IPC parsing, formatting rules for unknown metadata, React hooks,
+  and a library screen with tracks/albums/artists/folders views, import progress, and real error
+  reporting. Search screen now searches the local library.
+- Checks: 40 Rust tests, 50 frontend tests, typecheck, lint, and production build all pass on Linux.
+
+Not delivered in this milestone (honest gaps):
+
+- Automatic folder watching. `preferences.library.watchForChanges` is still a default value with no
+  watcher behind it; scanning happens on import, add-folder, or an explicit rescan.
+- Metadata extraction has only been exercised against generated WAV fixtures and manual imports in
+  this environment. A large mixed-format collection may expose tags or containers Lofty maps
+  differently; failures surface per file rather than being hidden.
+- Windows packaging and runtime behaviour remain untested.
 
 ## Milestone 3 — Playback engine
 

@@ -6,9 +6,21 @@ data collection.
 
 Repository: `beyondthepitch12/SONO-MUSIC` · Product name: **SONO** · Tagline: **YOUR MUSIC. OFFLINE.**
 
-**Current status: Milestone 1 — project foundation.** The desktop shell, design tokens, SQLite
-migration runner, and documentation exist. There is no library scanning, no playback engine, and no
-download support yet. Nothing in the interface pretends otherwise.
+**Current status: Milestone 2 — local library.** The desktop shell, design tokens, SQLite migration
+runner, folder import, tag/metadata reading, artwork extraction, and local search exist. There is no
+playback engine, no playlists, and no download support yet. Nothing in the interface pretends
+otherwise.
+
+### What works today
+
+- Import individual audio files or a whole folder from the native file picker.
+- Read title, artist, album, album artist, track/disc number, genre, year, duration, bitrate, sample
+  rate, and embedded cover art from the files themselves.
+- Keep the library in SQLite: browser it by track, album, or artist, sort it, page through it, and
+  search it locally.
+- Remember music folders between launches, rescan them, and mark files that have disappeared as
+  missing instead of deleting their records.
+- Run fully offline; importing, browsing, and searching never touch the network.
 
 ---
 
@@ -77,7 +89,7 @@ cd src-tauri && cargo test
 │   ├── diagnostics/         # Logging with local-only sinks
 │   ├── platform/            # The only place that talks to Tauri
 │   ├── providers/           # Music provider contracts and registry
-│   ├── library/             # Local library (metadata, scanning) — Milestone 2
+│   ├── library/             # Local library: contracts, parsing, hooks — Milestone 2
 │   ├── playback/            # Audio playback and queue — Milestone 3
 │   ├── playlists/           # Playlist management — Milestone 4
 │   ├── downloads/           # Download queue — Milestone 5
@@ -106,6 +118,7 @@ cd src-tauri && cargo test
 - [AGENTS.md](AGENTS.md) — permanent rules for AI coding agents working in this repository.
 - [docs/BRAND.md](docs/BRAND.md) — what the MIT licence covers, and the all-rights-reserved brand assets.
 - [docs/LICENSE_DECISION.md](docs/LICENSE_DECISION.md) — the approved licence decision and its reasoning.
+- [docs/CHANGELOG.md](docs/CHANGELOG.md) — milestone-by-milestone record of what actually shipped.
 
 ## Licence
 

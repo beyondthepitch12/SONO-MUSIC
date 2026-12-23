@@ -1,0 +1,47 @@
+.sono-artists {
+  display: flex;
+  flex-direction: column;
+  max-width: 52rem;
+  border: 1px solid var(--sono-color-border);
+  border-radius: var(--sono-radius-md);
+  overflow: hidden;
+}
+
+.sono-artists__item {
+  display: flex;
+  align-items: center;
+  gap: var(--sono-space-3);
+  padding: var(--sono-space-3) var(--sono-space-4);
+}
+
+.sono-artists__item + .sono-artists__item {
+  border-top: 1px solid var(--sono-color-border);
+}
+
+.sono-artists__initial {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--sono-color-border);
+  border-radius: var(--sono-radius-pill);
+  font-size: var(--sono-font-size-2xs);
+  color: var(--sono-color-text-muted);
+}
+
+.sono-artists__name {
+  flex: 1;
+  overflow: hidden;
+  font-size: var(--sono-font-size-sm);
+  color: var(--sono-color-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sono-artists__meta {
+  flex: none;
+  font-size: var(--sono-font-size-2xs);
+  letter-spacing: var(--sono-tracking-wide);
+  color: var(--sono-color-text-muted);
+}

@@ -1,0 +1,43 @@
+.sono-albums {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--sono-space-4);
+}
+
+.sono-albums__item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sono-space-2);
+  padding: var(--sono-space-2);
+  border: 1px solid transparent;
+  border-radius: var(--sono-radius-md);
+  transition:
+    background-color var(--sono-duration-base) var(--sono-ease-standard),
+    border-color var(--sono-duration-base) var(--sono-ease-standard);
+}
+
+.sono-albums__item:hover {
+  border-color: var(--sono-color-border);
+  background-color: var(--sono-color-overlay);
+}
+
+.sono-albums__title {
+  overflow: hidden;
+  font-size: var(--sono-font-size-sm);
+  color: var(--sono-color-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sono-albums__meta {
+  overflow: hidden;
+  font-size: var(--sono-font-size-2xs);
+  letter-spacing: var(--sono-tracking-wide);
+  color: var(--sono-color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sono-albums__divider {
+  padding: 0 var(--sono-space-1);
+}

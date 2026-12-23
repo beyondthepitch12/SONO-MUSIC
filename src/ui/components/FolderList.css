@@ -1,0 +1,47 @@
+.sono-folders {
+  display: flex;
+  flex-direction: column;
+  max-width: 52rem;
+  border: 1px solid var(--sono-color-border);
+  border-radius: var(--sono-radius-md);
+  overflow: hidden;
+}
+
+.sono-folders__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sono-space-4);
+  padding: var(--sono-space-3) var(--sono-space-4);
+}
+
+.sono-folders__item + .sono-folders__item {
+  border-top: 1px solid var(--sono-color-border);
+}
+
+.sono-folders__text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sono-folders__path {
+  overflow: hidden;
+  font-size: var(--sono-font-size-sm);
+  color: var(--sono-color-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sono-folders__meta {
+  font-size: var(--sono-font-size-2xs);
+  letter-spacing: var(--sono-tracking-wide);
+  color: var(--sono-color-text-muted);
+}
+
+.sono-folders__actions {
+  display: flex;
+  flex: none;
+  gap: var(--sono-space-2);
+}

@@ -39,3 +39,23 @@ export function formatDurationLabel(durationMs: number | null | undefined): stri
   const minutes = totalMinutes % 60;
   return minutes === 0 ? `${hours} hr` : `${hours} hr ${minutes} min`;
 }
+
+/** Formats a stored timestamp for a quiet metadata line. */
+export function formatDateTime(timestampMs: number | null | undefined): string {
+  if (timestampMs === null || timestampMs === undefined || !Number.isFinite(timestampMs) || timestampMs <= 0) {
+    return 'unknown time';
+  }
+
+  const date = new Date(timestampMs);
+  if (Number.isNaN(date.getTime())) {
+    return 'unknown time';
+  }
+
+  return date.toLocaleString(undefined, {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}

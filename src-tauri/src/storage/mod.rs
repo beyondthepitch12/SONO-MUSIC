@@ -1,9 +1,11 @@
 //! SQLite storage owned by the Rust core.
 //!
 //! The frontend never opens the database file. It asks for health information
-//! through the `runtime_info` command, and later milestones will expose narrow
-//! repository commands instead of raw SQL.
+//! through the `runtime_info` command and otherwise uses narrow library commands.
+//! Artwork lives in a managed directory next to the database; the database only
+//! stores the file name, never an image blob.
 
+pub mod library_repo;
 mod migrations;
 
 use std::fmt;
@@ -49,12 +51,14 @@ impl From<std::io::Error> for StorageError {
 }
 
 pub struct Storage {
-    // Repositories (Milestone 2) run their queries through this connection.
-    #[allow(dead_code)]
     conn: Connection,
     path: PathBuf,
+    artwork_dir: PathBuf,
     schema_version: i64,
 }
+
+/// Directory name for managed artwork, created next to the database file.
+const ARTWORK_DIR_NAME: &str = "artwork";
 
 impl Storage {
     /// Opens (or creates) the database file and brings the schema up to date.
@@ -77,6 +81,17 @@ impl Storage {
         Self::prepare(conn, PathBuf::from(":memory:"))
     }
 
+    /// Opens an in-memory database that still keeps artwork in `artwork_dir`.
+    #[cfg(test)]
+    pub fn open_in_memory_with_artwork(
+        artwork_dir: impl Into<PathBuf>,
+    ) -> Result<Self, StorageError> {
+        let mut storage = Self::prepare(Connection::open_in_memory()?, PathBuf::from(":memory:"))?;
+        storage.artwork_dir = artwork_dir.into();
+        std::fs::create_dir_all(&storage.artwork_dir)?;
+        Ok(storage)
+    }
+
     fn prepare(conn: Connection, path: PathBuf) -> Result<Self, StorageError> {
         conn.execute_batch(
             "PRAGMA journal_mode = WAL;
@@ -86,9 +101,18 @@ impl Storage {
 
         let schema_version = migrations::apply(&conn)?;
 
+        let artwork_dir = match path.parent() {
+            Some(parent) => parent.join(ARTWORK_DIR_NAME),
+            None => PathBuf::from(ARTWORK_DIR_NAME),
+        };
+        if path != Path::new(":memory:") {
+            std::fs::create_dir_all(&artwork_dir)?;
+        }
+
         Ok(Self {
             conn,
             path,
+            artwork_dir,
             schema_version,
         })
     }
@@ -101,8 +125,12 @@ impl Storage {
         &self.path
     }
 
-    /// Handed to repositories in Milestone 2; nothing queries the database yet.
-    #[allow(dead_code)]
+    /// Managed artwork directory. Files in here are referenced by name from
+    /// `tracks.artwork_path`.
+    pub fn artwork_dir(&self) -> &Path {
+        &self.artwork_dir
+    }
+
     pub fn connection(&self) -> &Connection {
         &self.conn
     }
