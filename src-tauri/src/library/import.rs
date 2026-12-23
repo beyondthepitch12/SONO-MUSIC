@@ -121,6 +121,15 @@ fn count_unique(files: &[PathBuf]) -> u32 {
     u32::try_from(unique.len()).unwrap_or(u32::MAX)
 }
 
+/// Summary for a cancelled run: nothing was processed, so only the files found
+/// before the stop are reported. A cancel between roots keeps the files collected
+/// from the roots that were scanned completely.
+fn cancelled_summary(mut counters: ImportCounters, files: &[PathBuf]) -> ImportSummary {
+    counters.cancelled = true;
+    counters.discovered = count_unique(files);
+    counters.into_summary()
+}
+
 /// Outcome of walking one root folder.
 ///
 /// `complete` is the precondition for reconciling missing files: an interrupted or
@@ -152,22 +161,20 @@ pub fn import_paths(
     let mut files: Vec<PathBuf> = Vec::new();
     let mut folder_scans: Vec<FolderScan> = Vec::new();
 
-    for root in roots {
+    for (index, root) in roots.iter().enumerate() {
+        note_root_start(index, cancel);
+
         if cancel.load(Ordering::SeqCst) {
-            counters.cancelled = true;
-            return Ok(counters.into_summary());
+            return Ok(cancelled_summary(counters, &files));
         }
 
         if root.is_dir() {
             let complete = collect_folder(root, cancel, &mut files, &mut counters);
 
             // A cancelled discovery has no trustworthy file list, so nothing is
-            // written and no folder is reconciled. The summary still reports how
-            // many files were found before the walk stopped.
+            // written and no folder is reconciled.
             if cancel.load(Ordering::SeqCst) {
-                counters.cancelled = true;
-                counters.discovered = count_unique(&files);
-                return Ok(counters.into_summary());
+                return Ok(cancelled_summary(counters, &files));
             }
 
             folder_scans.push(FolderScan {
@@ -346,6 +353,8 @@ thread_local! {
     static FAILED_TRAVERSAL_ROOT: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
     /// Number of discovered files after which a test asks for cancellation.
     static CANCEL_AFTER_FILE: Cell<Option<u32>> = const { Cell::new(None) };
+    /// Root index at which a test asks for cancellation, before it is scanned.
+    static CANCEL_AT_ROOT: Cell<Option<usize>> = const { Cell::new(None) };
 }
 
 #[cfg(test)]
@@ -358,11 +367,17 @@ pub(crate) fn cancel_after_discovering(files: u32) {
     CANCEL_AFTER_FILE.with(|slot| slot.set(Some(files)));
 }
 
-/// Resets both hooks so a test cannot inherit another test's fault injection.
+#[cfg(test)]
+pub(crate) fn cancel_at_root(index: usize) {
+    CANCEL_AT_ROOT.with(|slot| slot.set(Some(index)));
+}
+
+/// Resets every hook so a test cannot inherit another test's fault injection.
 #[cfg(test)]
 pub(crate) fn clear_test_hooks() {
     FAILED_TRAVERSAL_ROOT.with(|slot| *slot.borrow_mut() = None);
     CANCEL_AFTER_FILE.with(|slot| slot.set(None));
+    CANCEL_AT_ROOT.with(|slot| slot.set(None));
 }
 
 #[cfg(test)]
@@ -396,6 +411,19 @@ fn note_discovered_file(cancel: &AtomicBool, discovered: usize) {
 
 #[cfg(not(test))]
 fn note_discovered_file(_cancel: &AtomicBool, _discovered: usize) {}
+
+#[cfg(test)]
+fn note_root_start(index: usize, cancel: &AtomicBool) {
+    CANCEL_AT_ROOT.with(|slot| {
+        if slot.get() == Some(index) {
+            slot.set(None);
+            cancel.store(true, Ordering::SeqCst);
+        }
+    });
+}
+
+#[cfg(not(test))]
+fn note_root_start(_index: usize, _cancel: &AtomicBool) {}
 
 /// Skips dot-directories such as `.git` and OS metadata folders.
 fn is_hidden(path: &Path) -> bool {

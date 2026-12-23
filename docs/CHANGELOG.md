@@ -39,7 +39,8 @@ Fixed during review
   `last_scanned_at`. `ImportSummary.incompleteScans` (and the import panel) report the folders that were
   left alone.
 - Folder discovery checks cancellation per entry, stops promptly, writes nothing, and emits no progress
-  events for an abandoned scan.
+  events for an abandoned scan. A cancel between two roots still reports the files discovered in the
+  roots that were scanned, instead of reporting zero.
 
 Not included
 

@@ -130,8 +130,10 @@ were left alone, and the import panel states the same count while the failure li
 unreadable path, because a quietly skipped reconciliation would look like a successful scan. Folders
 that *were* read completely are still reconciled in the same run.
 
-Cancellation is checked once per walked entry and once per file, and never emits progress during
-discovery: a cancel request stops the walk on the next entry instead of finishing a slow tree first.
+Cancellation is checked once per walked entry, once before each root, and once per file, and never emits
+progress during discovery: a cancel request stops the walk on the next entry instead of finishing a slow
+tree first. A cancelled run reports the unique files found before the stop as `discovered`, whether the
+cancel landed mid-walk or between two roots, and writes nothing.
 
 ## 5. Storage
 

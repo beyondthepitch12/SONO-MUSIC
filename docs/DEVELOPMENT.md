@@ -67,7 +67,7 @@ plugin, so the browser preview cannot open it. Test import and rescan with `npm 
 | `npm test` | Vitest unit tests (7 files, 52 tests) | Yes |
 | `npm run build` | `tsc -b` plus Vite production bundle into `dist/` | Yes |
 | `cd src-tauri && cargo check --all-targets` | Rust type check, warning-free | Yes |
-| `cd src-tauri && cargo test` | Rust unit and integration tests (44 tests) | Yes |
+| `cd src-tauri && cargo test` | Rust unit and integration tests (45 tests) | Yes |
 | `cd src-tauri && cargo fmt --check` | Rust formatting gate (also enforced in CI) | Yes |
 | `npm run desktop:build` | Windows installer via NSIS | **Not tested** (Linux container) |
 | `npx tauri build --no-bundle` | Desktop binary without installer | See note below |
@@ -99,7 +99,7 @@ list in the workflow and this document together.
 - Missing-file reconciliation requires a complete walk. A traversal error or a cancel leaves the
   folder's markers and `last_scanned_at` untouched and increments `incompleteScans` in the summary.
 - The import tests inject traversal failures and mid-walk cancels through thread-local hooks in
-  `src-tauri/src/library/import.rs` (`fail_traversal_under`, `cancel_after_discovering`,
+  `src-tauri/src/library/import.rs` (`fail_traversal_under`, `cancel_after_discovering`, `cancel_at_root`,
   `clear_test_hooks`). A real unreadable directory cannot be produced portably: container tests run as
   root, where mode bits do not deny access. Do not leave a hook set between tests.
 - Import and rescan run on a blocking worker with their own SQLite connection. Progress arrives on
@@ -160,7 +160,7 @@ cargo        1.100.1 (3acc79c0c 2025-11-05)
 Platform     Linux container (x86_64), no display server
 Results      typecheck pass · lint pass · vitest 52/52 pass · vite build pass
              cargo check --all-targets pass (0 warnings) · cargo clippy --all-targets clean
-             cargo test 44/44 pass
+             cargo test 45/45 pass
 Not verified Windows installer build, Windows runtime behaviour, audio playback,
              importing a large real music collection (only generated fixtures and manual picks)
 ```

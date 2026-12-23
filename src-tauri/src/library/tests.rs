@@ -13,7 +13,7 @@ use lofty::picture::{MimeType, Picture, PictureType};
 use lofty::tag::{Accessor, ItemKey, Tag, TagType};
 
 use super::import::{
-    cancel_after_discovering, clear_test_hooks, fail_traversal_under, import_paths,
+    cancel_after_discovering, cancel_at_root, clear_test_hooks, fail_traversal_under, import_paths,
 };
 use super::metadata::{self, MetadataError};
 use crate::models::{ImportPhase, ImportProgress, TrackQuery};
@@ -686,5 +686,46 @@ fn cancelling_after_discovery_never_reconciles_missing_files() {
     assert!(
         tracks.iter().all(|track| !track.is_missing),
         "an interrupted run leaves markers untouched"
+    );
+}
+
+#[test]
+fn cancelling_between_roots_reports_the_files_already_discovered() {
+    let directory = TempDir::new("cancel-between-roots");
+    let first = TempDir::new("cancel-between-first");
+    let second = TempDir::new("cancel-between-second");
+    tagged_wav(&first, "a.wav");
+    tagged_wav(&first, "b.wav");
+    tagged_wav(&second, "c.wav");
+    tagged_wav(&second, "d.wav");
+    tagged_wav(&second, "e.wav");
+
+    let storage = storage_with_artwork(&directory);
+    for folder in [&first.path, &second.path] {
+        library_repo::upsert_folder(storage.connection(), &folder.display().to_string(), 10)
+            .expect("add folder");
+    }
+
+    // The first root is scanned completely; the cancel lands before the second.
+    cancel_at_root(1);
+    let (summary, events) = import(&storage, &[first.path.clone(), second.path.clone()]);
+    clear_test_hooks();
+
+    assert!(summary.cancelled);
+    assert_eq!(
+        summary.discovered, 2,
+        "the two files from the completed root are reported"
+    );
+    assert_eq!(summary.imported, 0, "a cancelled run writes nothing");
+    assert_eq!(summary.incomplete_scans, 0, "nothing was reconciled");
+    assert!(events.is_empty(), "no progress events for an abandoned run");
+    assert!(
+        all_tracks(&storage).is_empty(),
+        "the second root was never read"
+    );
+    assert_eq!(
+        folder_by_path(&storage, &first.path).last_scanned_at,
+        None,
+        "a cancelled run does not claim to have scanned the folder"
     );
 }
