@@ -491,11 +491,25 @@ fn an_unreadable_subdirectory_never_marks_its_tracks_missing() {
 
     let (first, _) = import(&storage, std::slice::from_ref(&music.path));
     assert_eq!(first.imported, 2, "both files import on a healthy scan");
+
+    // Give the nested track a real missing marker through a complete scan.
+    let nested = locked.join("nested.wav");
+    let nested_bytes = std::fs::read(&nested).expect("read nested file");
+    std::fs::remove_file(&nested).expect("delete nested file");
+    import(&storage, std::slice::from_ref(&music.path));
+    assert!(
+        all_tracks(&storage)
+            .iter()
+            .any(|track| track.is_missing && track.file_path.ends_with("nested.wav")),
+        "a complete scan flags the deleted file"
+    );
+    std::fs::write(&nested, &nested_bytes).expect("restore nested file");
+
     let scanned_at = folder_by_path(&storage, &music.path)
         .last_scanned_at
         .expect("a complete scan records the time");
 
-    // Second scan: the subdirectory cannot be read, so its contents are unseen.
+    // Third scan: the subdirectory cannot be read, so its contents are unseen.
     fail_traversal_under(&locked);
     let (second, _) = import(&storage, std::slice::from_ref(&music.path));
     clear_test_hooks();
@@ -512,9 +526,18 @@ fn an_unreadable_subdirectory_never_marks_its_tracks_missing() {
 
     let tracks = all_tracks(&storage);
     assert_eq!(tracks.len(), 2, "no record was removed");
+    let top = tracks
+        .iter()
+        .find(|track| track.file_path.ends_with("top.wav"))
+        .expect("record for the readable file");
+    assert!(!top.is_missing, "a file the walk did see stays present");
+    let nested = tracks
+        .iter()
+        .find(|track| track.file_path.ends_with("nested.wav"))
+        .expect("record inside the unreadable subtree");
     assert!(
-        tracks.iter().all(|track| !track.is_missing),
-        "unseen files are not missing files"
+        nested.is_missing,
+        "an existing missing marker survives an incomplete scan untouched"
     );
     assert_eq!(
         folder_by_path(&storage, &music.path).last_scanned_at,
