@@ -1,0 +1,97 @@
+.sono-sidebar {
+  grid-area: sidebar;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sono-space-6);
+  min-height: 0;
+  padding: var(--sono-space-6) var(--sono-space-4) var(--sono-space-5);
+  border-right: 1px solid var(--sono-color-border);
+  background-color: var(--sono-color-bg);
+}
+
+.sono-sidebar__brand {
+  padding: 0 var(--sono-space-3);
+}
+
+.sono-sidebar__nav {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.sono-sidebar__nav ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sono-nav-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--sono-space-3);
+  width: 100%;
+  height: 36px;
+  padding: 0 var(--sono-space-3);
+  border-radius: var(--sono-radius-sm);
+  color: var(--sono-color-text-muted);
+  font-size: var(--sono-font-size-sm);
+  letter-spacing: var(--sono-tracking-wide);
+  text-align: left;
+  transition:
+    background-color var(--sono-duration-fast) var(--sono-ease-standard),
+    color var(--sono-duration-fast) var(--sono-ease-standard);
+}
+
+.sono-nav-item:hover {
+  color: var(--sono-color-text);
+  background-color: var(--sono-color-overlay);
+}
+
+.sono-nav-item[aria-current='page'] {
+  color: var(--sono-color-text);
+  background-color: var(--sono-color-surface);
+}
+
+.sono-nav-item[aria-current='page']::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 9px;
+  bottom: 9px;
+  width: 2px;
+  border-radius: var(--sono-radius-pill);
+  background-color: var(--sono-color-accent);
+}
+
+.sono-sidebar__footer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sono-space-2);
+  margin-top: auto;
+  padding: 0 var(--sono-space-3);
+}
+
+.sono-sidebar__status {
+  display: flex;
+  align-items: center;
+  gap: var(--sono-space-2);
+  font-size: var(--sono-font-size-2xs);
+  letter-spacing: var(--sono-tracking-label);
+  text-transform: uppercase;
+  color: var(--sono-color-text-muted);
+}
+
+.sono-sidebar__dot {
+  width: 5px;
+  height: 5px;
+  border-radius: var(--sono-radius-pill);
+  background-color: var(--sono-color-accent);
+  opacity: 0.8;
+}
+
+.sono-sidebar__note {
+  font-size: var(--sono-font-size-2xs);
+  line-height: var(--sono-line-height-relaxed);
+  color: var(--sono-color-text-muted);
+  opacity: 0.78;
+}

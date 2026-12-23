@@ -1,0 +1,80 @@
+.sono-panel {
+  grid-area: panel;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-left: 1px solid var(--sono-color-border);
+  background-color: var(--sono-color-bg);
+  z-index: var(--sono-z-panel);
+}
+
+.sono-panel__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sono-space-3);
+  padding: var(--sono-space-5) var(--sono-space-4) var(--sono-space-3);
+}
+
+.sono-panel__title {
+  font-size: var(--sono-font-size-2xs);
+  font-weight: var(--sono-font-weight-medium);
+  letter-spacing: var(--sono-tracking-label);
+  text-transform: uppercase;
+  color: var(--sono-color-text-muted);
+}
+
+.sono-panel__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sono-space-5);
+  min-height: 0;
+  padding: var(--sono-space-2) var(--sono-space-4) var(--sono-space-6);
+  overflow-y: auto;
+}
+
+.sono-panel__artwork {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border: 1px dashed var(--sono-color-border-strong);
+  border-radius: var(--sono-radius-md);
+  color: var(--sono-color-text-muted);
+  opacity: 0.7;
+}
+
+.sono-panel__track {
+  font-size: var(--sono-font-size-md);
+  font-weight: var(--sono-font-weight-medium);
+  letter-spacing: var(--sono-tracking-wide);
+  color: var(--sono-color-text);
+}
+
+.sono-panel__artist {
+  margin-top: var(--sono-space-1);
+  font-size: var(--sono-font-size-xs);
+  color: var(--sono-color-text-muted);
+}
+
+.sono-panel__section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sono-space-2);
+  padding-top: var(--sono-space-4);
+  border-top: 1px solid var(--sono-color-border);
+}
+
+.sono-panel__section-title {
+  font-size: var(--sono-font-size-2xs);
+  font-weight: var(--sono-font-weight-medium);
+  letter-spacing: var(--sono-tracking-label);
+  text-transform: uppercase;
+  color: var(--sono-color-text-muted);
+}
+
+.sono-panel__hint {
+  font-size: var(--sono-font-size-xs);
+  line-height: var(--sono-line-height-relaxed);
+  color: var(--sono-color-text-muted);
+  opacity: 0.78;
+}

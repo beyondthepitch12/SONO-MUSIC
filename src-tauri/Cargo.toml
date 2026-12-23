@@ -1,0 +1,27 @@
+[package]
+name = "sono"
+version = "0.1.0"
+description = "SONO — YOUR MUSIC. OFFLINE."
+authors = ["SONO contributors"]
+edition = "2021"
+rust-version = "1.77.2"
+# Code is MIT; the SONO name, wordmark, wave symbol, and brand assets are excluded.
+# See LICENSE and docs/BRAND.md.
+license = "MIT"
+publish = false
+
+[lib]
+name = "sono_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+serde = { version = "1", features = ["derive"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+
+[features]
+# Enabled by `tauri build` so the app loads the bundled frontend instead of the dev server.
+custom-protocol = ["tauri/custom-protocol"]

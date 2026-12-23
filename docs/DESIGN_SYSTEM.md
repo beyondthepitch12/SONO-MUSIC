@@ -1,0 +1,201 @@
+# SONO Design System
+
+The identity is deliberately quiet: a near-black canvas, thin silver lines, wide letter spacing, and
+type that carries the brand instead of decoration. Every value below exists as a CSS custom property
+in `src/theme/tokens.css`. Use tokens; do not hard-code colours, sizes, or timings.
+
+## 1. Brand
+
+### Wordmark
+
+`SONO` set in Montserrat, uppercase, medium weight, wide tracking
+(`--sono-tracking-wordmark: 0.42em`). `BrandWordmark` renders the wordmark with the tagline
+underneath.
+
+### Tagline
+
+`YOUR MUSIC. OFFLINE.` — uppercase, `--sono-font-size-2xs`, muted text, label tracking
+(`--sono-tracking-label`).
+
+### Wave symbol
+
+The silver/white flowing wave symbol is part of the identity but **is not in this repository yet**.
+Rules until it arrives:
+
+- Do not draw, generate, or approximate a replacement wave.
+- Use the wordmark where a mark is needed (`BrandWordmark`, window title, installer name).
+- The application icons in `src-tauri/icons/` are neutral placeholders built from the wordmark plus a
+  thin frame. Regenerate them from official artwork with `npx tauri icon <source.png>`.
+- Expected asset names are documented in `src/assets/brand/README.md`.
+- The name, wordmark, wave symbol, and official icons are all rights reserved and are **not** covered
+  by the MIT licence that applies to the code; the terms are in [docs/BRAND.md](BRAND.md).
+
+### Voice
+
+Short, factual, calm. Never claim something is playing, downloaded, or available when it is not. An
+empty screen explains what is missing and which milestone delivers it.
+
+## 2. Colour
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--sono-color-bg` | `#0B0B0B` | Application background, sidebar, player bar |
+| `--sono-color-surface` | `#1E1E1E` | Cards, active navigation item, artwork wells |
+| `--sono-color-surface-hover` | `#262626` | Hover state for surfaces and primary controls |
+| `--sono-color-text` | `#FFFFFF` | Primary text |
+| `--sono-color-text-muted` | `#A0A0A0` | Secondary text, labels, inactive icons |
+| `--sono-color-accent` | `#E6E6E6` | Active indicator, progress fill (silver, not a brand hue) |
+| `--sono-color-accent-strong` | `#FFFFFF` | Focus ring, pressed/active control tint |
+| `--sono-color-border` | `rgba(255,255,255,0.08)` | Dividers and 1px outlines |
+| `--sono-color-border-strong` | `rgba(255,255,255,0.16)` | Dashed placeholders, stronger edges |
+| `--sono-color-overlay` | `rgba(255,255,255,0.04)` | Subtle hover wash |
+| `--sono-color-overlay-hover` | `rgba(255,255,255,0.07)` | Icon button hover |
+| `--sono-color-scrim` | `rgba(0,0,0,0.6)` | Reserved for dialogs and overlays |
+| `--sono-color-danger` | `#E0604F` | Real errors only (storage failure) |
+| `--sono-color-success` | `#7FB08A` | Reserved for confirmed success states; unused today |
+
+Rules:
+
+- There is no brand accent hue. SONO is monochrome; hierarchy comes from value, weight, and spacing.
+- `--sono-color-danger` marks genuine failures. Never use it for decoration or emphasis.
+- `--sono-color-success` may only describe a state the app has verified.
+- No gradients, glows, or coloured shadows.
+
+## 3. Typography
+
+Family: `Montserrat Variable` (self-hosted through `@fontsource-variable/montserrat`, weights
+100–900, no runtime network request). Fallback chain:
+`'Montserrat Variable', 'Montserrat', 'Segoe UI', system-ui, -apple-system, sans-serif`.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--sono-font-size-2xs` | `0.625rem` (10px) | Eyebrows, labels, taglines, timestamps |
+| `--sono-font-size-xs` | `0.6875rem` (11px) | Helper text, data labels |
+| `--sono-font-size-sm` | `0.8125rem` (13px) | Navigation, list rows, body |
+| `--sono-font-size-md` | `0.9375rem` (15px) | Emphasis, panel track title |
+| `--sono-font-size-lg` | `1.125rem` (18px) | Empty state titles |
+| `--sono-font-size-xl` | `1.5rem` (24px) | Reserved for large headings |
+| `--sono-font-size-2xl` | `2rem` (32px) | Screen titles |
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--sono-font-weight-regular` | `400` | Body |
+| `--sono-font-weight-medium` | `500` | Titles, active navigation |
+| `--sono-font-weight-semibold` | `600` | Reserved for dense data |
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--sono-line-height-tight` | `1.2` | Titles |
+| `--sono-line-height-normal` | `1.5` | Body |
+| `--sono-line-height-relaxed` | `1.65` | Multi-line helper text |
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--sono-tracking-wordmark` | `0.42em` | SONO wordmark only |
+| `--sono-tracking-label` | `0.16em` | Uppercase labels and eyebrows |
+| `--sono-tracking-wide` | `0.08em` | Navigation, titles, buttons |
+| `--sono-tracking-normal` | `0.01em` | Body copy |
+
+Rules: uppercase only for labels, eyebrows, and the wordmark. Numeric data (times, counts) uses
+`font-variant-numeric: tabular-nums`.
+
+## 4. Spacing, shape, motion
+
+Spacing scale (4px base): `--sono-space-1` 4px, `-2` 8px, `-3` 12px, `-4` 16px, `-5` 24px, `-6` 32px,
+`-7` 40px, `-8` 48px, `-9` 64px.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--sono-radius-sm` | `6px` | Rows, small controls |
+| `--sono-radius-md` | `10px` | Cards, artwork wells |
+| `--sono-radius-lg` | `16px` | Reserved for dialogs |
+| `--sono-radius-pill` | `999px` | Icon buttons, progress rail |
+
+Borders are always 1px. There is no separate border-width token.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--sono-duration-fast` | `120ms` | Hover, focus, colour changes |
+| `--sono-duration-base` | `200ms` | Panel and layout transitions |
+| `--sono-ease-standard` | `cubic-bezier(0.2, 0, 0.2, 1)` | Default easing |
+
+Layout and elevation:
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `--sono-sidebar-width` | `240px` | Left navigation column |
+| `--sono-panel-width` | `320px` | Right now-playing column |
+| `--sono-player-height` | `92px` | Persistent bottom player |
+| `--sono-control-size` | `32px` | Icon button hit area |
+| `--sono-content-max-width` | `1200px` | Reserved for wide content |
+| `--sono-shadow-panel` | `0 16px 48px rgba(0,0,0,0.45)` | Reserved for floating surfaces |
+| `--sono-z-panel` / `--sono-z-player` | `10` / `20` | Stacking order |
+
+`prefers-reduced-motion: reduce` collapses all transitions and animations to `0.01ms` in `base.css`.
+
+## 5. Icons
+
+- 24×24 viewBox, 1.25px stroke, round caps and joins, `stroke="currentColor"`, no fills.
+- Implemented as inline SVG in `src/ui/components/Icon.tsx`; add new glyphs there so the set stays
+  thin and consistent.
+- Decorative icons are `aria-hidden`; icon-only buttons carry an `aria-label`.
+- These are functional UI glyphs, not brand artwork.
+
+## 6. Components
+
+### Navigation item (`.sono-nav-item`)
+
+Height 36px, icon plus label, muted by default, white on hover, white with a 2px left indicator when
+`aria-current="page"`. Always a real `<button>`.
+
+### Control button (`.sono-control`)
+
+32px circular icon button; `--primary` is 38px with a surface background. Disabled controls drop to
+30% opacity and must carry a `title` explaining why they are unavailable.
+
+### Data list (`.sono-data-list`)
+
+Bordered list of label/value rows used by Settings and Diagnostics. Labels are muted, values are
+right-aligned, rows are separated by 1px borders. `--muted` and `--error` modifiers exist for values.
+
+### Empty state (`.sono-empty`)
+
+Title, one-paragraph explanation, and an uppercase note naming the milestone. The note is the honest
+signal that the screen is intentionally empty.
+
+### Player bar (`.sono-player`)
+
+Fixed 92px bar: now-playing block on the left, transport plus timeline in the centre, volume and panel
+toggle on the right. Until the audio engine exists, transport controls are disabled and the timeline
+shows the real `0:00` position with an unknown duration (`--:--`).
+
+### Now playing panel (`.sono-panel`)
+
+320px right-hand column with artwork well, track metadata, queue, and lyrics sections. Opens and
+closes from the player bar; the shell grid handles the layout change.
+
+### Brand lockup (`.sono-brand`)
+
+Wordmark above tagline, used in the sidebar header. Do not add a wave glyph until the asset exists.
+
+## 7. Playlist artwork states
+
+Playlists support exactly three states, and the database enforces them:
+
+| State | Rendering |
+| --- | --- |
+| `none` | No artwork. Empty well with a thin dashed border and a muted icon |
+| `custom` | User-supplied image, `object-fit: cover`, rounded with `--sono-radius-md` |
+| `default` | SONO default appearance: surface fill plus wordmark (or wave once available) |
+
+Never substitute stock photography, generated album art, or another track's artwork.
+
+## 8. Accessibility
+
+- Contrast: `#FFFFFF` on `#0B0B0B` is about 19.7:1; `#A0A0A0` on `#0B0B0B` is about 7.5:1. Both pass
+  WCAG AA and AAA for body text.
+- Do not push text below roughly 75% opacity: at 65% the muted grey drops to about 3.8:1 and fails AA.
+  Opacity is acceptable for decorative elements and disabled controls.
+- Focus is visible by default (`:focus-visible` ring in `base.css`); never remove it.
+- Every interactive element is a real button or link with an accessible name.
+- The shell is keyboard reachable: sidebar → main → player.

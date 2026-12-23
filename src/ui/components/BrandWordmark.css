@@ -1,0 +1,25 @@
+.sono-brand {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sono-space-2);
+}
+
+.sono-brand__wordmark {
+  font-size: var(--sono-font-size-md);
+  font-weight: var(--sono-font-weight-medium);
+  letter-spacing: var(--sono-tracking-wordmark);
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--sono-color-text);
+  /* Tracking adds trailing space; pull it back so the mark stays optically flush. */
+  margin-right: calc(var(--sono-tracking-wordmark) * -1);
+}
+
+.sono-brand__tagline {
+  font-size: var(--sono-font-size-2xs);
+  font-weight: var(--sono-font-weight-regular);
+  letter-spacing: var(--sono-tracking-label);
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--sono-color-text-muted);
+}

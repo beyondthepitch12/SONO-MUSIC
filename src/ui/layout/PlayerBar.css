@@ -1,0 +1,103 @@
+.sono-player {
+  grid-area: player;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sono-space-4);
+  height: var(--sono-player-height);
+  padding: 0 var(--sono-space-5);
+  border-top: 1px solid var(--sono-color-border);
+  background-color: var(--sono-color-bg);
+  z-index: var(--sono-z-player);
+}
+
+.sono-player__now {
+  display: flex;
+  align-items: center;
+  gap: var(--sono-space-3);
+  min-width: 0;
+}
+
+.sono-player__art {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--sono-color-border);
+  border-radius: var(--sono-radius-sm);
+  background-color: var(--sono-color-surface);
+  color: var(--sono-color-text-muted);
+}
+
+.sono-player__meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.sono-player__title {
+  font-size: var(--sono-font-size-sm);
+  letter-spacing: var(--sono-tracking-wide);
+  color: var(--sono-color-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sono-player__subtitle {
+  font-size: var(--sono-font-size-2xs);
+  color: var(--sono-color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sono-player__center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sono-space-2);
+}
+
+.sono-player__transport {
+  display: flex;
+  align-items: center;
+  gap: var(--sono-space-1);
+}
+
+.sono-player__timeline {
+  display: flex;
+  align-items: center;
+  gap: var(--sono-space-2);
+  width: clamp(200px, 28vw, 400px);
+}
+
+.sono-player__time {
+  min-width: 2.75em;
+  font-size: var(--sono-font-size-2xs);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  color: var(--sono-color-text-muted);
+}
+
+.sono-player__rail {
+  flex: 1;
+  height: 2px;
+  border-radius: var(--sono-radius-pill);
+  background-color: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+.sono-player__rail-fill {
+  width: 0;
+  height: 100%;
+  background-color: var(--sono-color-accent);
+}
+
+.sono-player__actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sono-space-1);
+}
