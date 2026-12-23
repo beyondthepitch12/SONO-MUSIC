@@ -5,6 +5,9 @@ description = "SONO — YOUR MUSIC. OFFLINE."
 authors = ["SONO contributors"]
 edition = "2021"
 rust-version = "1.77.2"
+# Code is MIT; the SONO name, wordmark, wave symbol, and brand assets are excluded.
+# See LICENSE and docs/BRAND.md.
+license = "MIT"
 publish = false
 
 [lib]

@@ -184,7 +184,7 @@ interface MusicProvider {
 | D7 | No router yet | Section switching is a typed `switch`; deep links do not exist | Deep links or history are required |
 | D8 | One `Result<T, SonoError>` type instead of throwing | Explicit error handling at platform and storage boundaries | Never expected |
 | D9 | Placeholder icons generated from the wordmark | The brand wave symbol is not in the repository; inventing one is forbidden | Brand assets are provided |
-| D10 | Licence intentionally unset | Choosing a licence is the owner's decision | Owner approves a licence |
+| D10 | Code MIT, brand all rights reserved | Permissive code licence maximises adoption; the name, wordmark, and wave symbol stay protected. Owner approved | Apache-2.0 if a patent grant becomes necessary |
 
 ## 11. Known gaps
 

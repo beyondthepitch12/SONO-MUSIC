@@ -1,43 +1,42 @@
-# Licence decision — awaiting owner approval
+# Licence decision — approved
 
-No `LICENSE` file exists yet and `package.json` keeps the placeholder `"license": "UNLICENSED"`.
-Selecting a licence is the project owner's decision, so this document records the options and a
-recommendation instead of choosing one silently.
+**Status:** approved by the project owner.
 
-## What needs to be decided
+- **Source code: MIT.** The full text is in [LICENSE](../LICENSE); `package.json` declares
+  `"license": "MIT"` and `src-tauri/Cargo.toml` declares `license = "MIT"`.
+- **Brand assets: all rights reserved.** The SONO name, wordmark, wave symbol, official icons, and
+  marketing imagery are **not** covered by the MIT licence and grant no trademark rights. The terms are
+  spelled out in [docs/BRAND.md](BRAND.md).
 
-1. **Source code licence** — the legal terms for using, modifying, and redistributing SONO's code.
-2. **Brand assets** — the SONO wordmark, wave symbol, and icon are brand identity, not code. They
-   normally need a separate trademark/asset notice even when the code is permissively licensed.
-3. **Third-party compatibility** — any future provider adapter or bundled library must be compatible
-   with the chosen licence.
+## Why this arrangement
 
-## Options
+1. **Code licence** — a permissive licence maximises adoption, keeps the desktop and Android packaging
+   paths free of copyleft obligations, and keeps contribution friction low. SONO's value is the product
+   and the brand, not exclusivity over the source.
+2. **Brand assets** — the wave symbol and wordmark are how users recognise SONO. Keeping them outside
+   the code licence stops a fork from trading on the brand while still letting it use the code.
+3. **Honesty** — the repository previously said "no licence selected". That statement is now wrong and
+   has been replaced everywhere it appeared: `README.md`, `CONTRIBUTING.md`, `AGENTS.md`, and
+   architecture decision D10.
 
-| Licence | Summary | Fit for SONO |
-| --- | --- | --- |
-| **MIT** | Permissive: anyone may use, modify, and redistribute, including in closed products, with attribution | Maximum adoption and the least friction for contributors and downstream packagers |
-| **Apache-2.0** | Permissive plus an explicit patent grant and trademark clause | Stronger legal footing than MIT; slightly more ceremony per file |
-| **GPL-3.0** | Copyleft: derivatives must stay open source | Guarantees the app stays open, but blocks some distribution models and some third-party libraries |
+## What is licensed and what is not
 
-## Recommendation (for the owner to approve or reject)
+| Item | Terms |
+| --- | --- |
+| Frontend, Rust core, migrations, tests, build config, documentation | MIT (see [LICENSE](../LICENSE)) |
+| SONO name, tagline, wordmark, wave symbol, official icons, marketing images | All rights reserved (see [BRAND.md](BRAND.md)) |
+| Neutral placeholder icons in `src-tauri/icons/` | Part of the source tree, MIT; not brand assets |
+| Third-party dependencies | Their own licences, unchanged |
 
-- **Code: MIT** (or Apache-2.0 if patent protection matters). SONO's value is the product and brand,
-  not the source; a permissive licence maximises adoption and makes packaging for Windows and Android
-  storefronts straightforward.
-- **Brand assets: all rights reserved**, with an explicit note that the wave symbol, wordmark, and
-  icons are trademarks of the project and are not covered by the code licence.
-- **Provider adapters:** require the adapter's own licence review before merge, because some provider
-  SDKs restrict redistribution.
+## Consequences for contributors
 
-## What happens after approval
+- Code contributions are accepted under the MIT licence; see [CONTRIBUTING.md](../CONTRIBUTING.md).
+- New dependencies must be compatible with MIT distribution, so check their licence before adding one.
+- Do not add official brand artwork to the repository without the owner's approval, and do not describe
+  the brand as open source.
 
-1. Add the chosen `LICENSE` file verbatim (no edits).
-2. Set `"license"` in `package.json` and add `license` to `src-tauri/Cargo.toml`.
-3. Add a short "Licence" section to `README.md` replacing the current placeholder text.
-4. Add a `docs/BRAND.md` (or extend `docs/DESIGN_SYSTEM.md`) stating the brand-asset terms.
-5. Update `AGENTS.md` and `CONTRIBUTING.md`, which currently instruct agents and contributors not to
-   assume any licence.
+## Still open
 
-Until then: do not copy code whose licence would be incompatible with a future open-source release,
-and do not describe SONO as MIT, Apache, or GPL anywhere.
+- Trademark registration and formal brand guidelines live outside this repository.
+- Provider adapters that wrap third-party SDKs need their own licence review before merge, because some
+  SDKs restrict redistribution even when the surrounding code is MIT.

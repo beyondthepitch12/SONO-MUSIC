@@ -18,7 +18,7 @@ the documentation is updated. Do not start the next milestone while the current 
 - Design tokens implementing the SONO identity, plus a minimal, honest application shell
   (sidebar, main area, optional now-playing panel, persistent player bar).
 - Documentation: README, architecture, design system, roadmap, development guide, contributing rules,
-  agent rules, licence decision.
+  agent rules, and the licence terms (MIT for code, all-rights-reserved brand assets).
 
 **Exit criteria**
 

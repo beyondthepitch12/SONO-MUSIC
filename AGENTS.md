@@ -45,8 +45,10 @@ that was not produced on Windows.
    components receive props and call hooks; they do not perform I/O.
 6. **Dependencies.** Do not add a dependency without a documented reason. Check size, maintenance, and
    licence first. The target machine has 8 GB RAM and a low-power dual-core CPU.
-7. **Licence.** No licence is selected. Do not add a `LICENSE` file, do not change
-   `"license": "UNLICENSED"`, and do not claim a licence. See `docs/LICENSE_DECISION.md`.
+7. **Licence.** Source code is MIT (`LICENSE`, `"license": "MIT"` in `package.json`,
+   `license = "MIT"` in `src-tauri/Cargo.toml`). The SONO name, wordmark, wave symbol, and official
+   brand assets are all rights reserved and excluded from MIT. Never relicense the code, never apply
+   MIT to brand artwork, and keep `docs/BRAND.md` accurate.
 8. **Brand.** The SONO wave symbol is not in the repository. Do not invent or approximate it. The
    files in `src-tauri/icons/` are neutral placeholders and must be replaced from official artwork
    with `npx tauri icon <source.png>`.
@@ -90,6 +92,7 @@ that was not produced on Windows.
 - [ ] `npm run typecheck && npm run lint && npm test && npm run build` pass.
 - [ ] `cargo check --all-targets` warning-free and `cargo test` green.
 - [ ] Documentation updated where behaviour changed.
-- [ ] No fake data, no secrets, no invented licence, no invented brand marks.
+- [ ] No fake data, no secrets, no licence claims beyond MIT plus the all-rights-reserved brand terms,
+      no invented brand marks.
 - [ ] Commit messages follow Conventional Commits; PR description states what was verified and what was
       not (especially platform-specific results).

@@ -104,14 +104,22 @@ cd src-tauri && cargo test
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — setup, commands, build, troubleshooting.
 - [CONTRIBUTING.md](CONTRIBUTING.md) — contribution rules and review checklist.
 - [AGENTS.md](AGENTS.md) — permanent rules for AI coding agents working in this repository.
-- [docs/LICENSE_DECISION.md](docs/LICENSE_DECISION.md) — licence proposal awaiting approval.
+- [docs/BRAND.md](docs/BRAND.md) — what the MIT licence covers, and the all-rights-reserved brand assets.
+- [docs/LICENSE_DECISION.md](docs/LICENSE_DECISION.md) — the approved licence decision and its reasoning.
 
 ## Licence
 
-No licence has been chosen yet. `package.json` carries the placeholder `"license": "UNLICENSED"` and
-no `LICENSE` file exists, because choosing a licence is the project owner's decision. See
-[docs/LICENSE_DECISION.md](docs/LICENSE_DECISION.md) for the proposal and open questions.
+SONO's **source code is MIT licensed** — see [LICENSE](LICENSE). You may use, modify, and redistribute
+the code, including in closed-source products, as long as the MIT copyright notice is kept.
 
-Brand assets (wave symbol, final wordmark artwork, application icon) are not in the repository yet.
-The icons under `src-tauri/icons/` are neutral placeholders generated from the wordmark, not a new
-logo. Do not invent a replacement mark; see [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md).
+The **SONO name, wordmark, wave symbol, application icon, and official brand assets are excluded from
+the MIT licence and remain all rights reserved.** The licence grants no trademark rights, and forks
+must ship under their own name and visual identity. See [docs/BRAND.md](docs/BRAND.md) for the full
+terms, and [docs/LICENSE_DECISION.md](docs/LICENSE_DECISION.md) for the decision record.
+
+Metadata matches the code licence: `"license": "MIT"` in `package.json` and `license = "MIT"` in
+`src-tauri/Cargo.toml`.
+
+Brand artwork is not in the repository yet. The icons under `src-tauri/icons/` are neutral placeholders
+generated from the wordmark, not a new logo, and they are not brand assets. Do not invent a replacement
+mark; see [docs/DESIGN_SYSTEM.md](docs/DESIGN_SYSTEM.md).

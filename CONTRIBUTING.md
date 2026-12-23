@@ -80,6 +80,16 @@ Never paste tokens or file paths containing personal information.
 
 ## 7. Licence
 
-No licence has been selected yet; see [docs/LICENSE_DECISION.md](docs/LICENSE_DECISION.md). Until one
-is approved, do not claim the project is MIT/GPL/Apache, and do not copy code whose licence is
-incompatible with a future open-source release.
+By opening a pull request you agree that your contribution is licensed under the [MIT licence](LICENSE),
+the same terms as the rest of SONO's source code. In practice:
+
+- Do not copy code whose licence is incompatible with MIT distribution. Check the licence of every new
+  dependency before adding it, and mention the licence in the pull request.
+- Do not add the SONO name, wordmark, wave symbol, official icons, or other brand artwork to the
+  repository. Those assets are all rights reserved and are excluded from the MIT licence; see
+  [docs/BRAND.md](docs/BRAND.md).
+- Do not describe the SONO brand as open source, and do not use it for a fork's name or identity.
+- Keep the existing copyright and licence notices intact when you move or restructure files.
+
+The reasoning behind this arrangement is recorded in
+[docs/LICENSE_DECISION.md](docs/LICENSE_DECISION.md).

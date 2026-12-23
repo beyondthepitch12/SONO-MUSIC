@@ -14,4 +14,9 @@
  *
  * Then wire the symbol into `src/ui/components/BrandWordmark.tsx` and regenerate
  * the platform icons in `src-tauri/icons/`.
+ *
+ * Official brand assets are all rights reserved and are excluded from the MIT
+ * licence that covers the source code: do not add third-party imitations and do
+ * not redistribute the official artwork as if it were MIT licensed. See
+ * `docs/BRAND.md`.
  */

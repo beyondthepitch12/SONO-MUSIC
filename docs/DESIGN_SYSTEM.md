@@ -27,6 +27,8 @@ Rules until it arrives:
 - The application icons in `src-tauri/icons/` are neutral placeholders built from the wordmark plus a
   thin frame. Regenerate them from official artwork with `npx tauri icon <source.png>`.
 - Expected asset names are documented in `src/assets/brand/README.md`.
+- The name, wordmark, wave symbol, and official icons are all rights reserved and are **not** covered
+  by the MIT licence that applies to the code; the terms are in [docs/BRAND.md](BRAND.md).
 
 ### Voice
 
