@@ -105,6 +105,11 @@ export interface ImportSummary {
   /** Files in a scanned folder that are not audio SONO imports. */
   readonly ignored: number;
   readonly cancelled: boolean;
+  /**
+   * Folders whose traversal failed or was interrupted. Their missing-file markers
+   * were left untouched, so some tracks may still look present after a failed walk.
+   */
+  readonly incompleteScans: number;
   readonly failures: readonly ImportFailure[];
 }
 

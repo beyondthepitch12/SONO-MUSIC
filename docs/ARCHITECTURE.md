@@ -104,12 +104,34 @@ snapshot while rows are written. Progress is pushed on the `sono://import-progre
 is the same `ImportProgress` shape the UI validates. `library_read_artwork` returns bytes rather than a
 base64 string so cover art does not inflate IPC payloads by a third.
 
+
 The command returns real values only. If the database cannot be opened, the app still starts and the
 payload reports `databaseReady: false` with a `databaseError` message, so the Diagnostics screen shows
 the truth instead of hiding the failure.
 
 `generate_context!` validates `tauri.conf.json`, `capabilities/default.json`, and the icon set at
 compile time; `cargo check` therefore proves the desktop configuration is coherent.
+
+### Scan completeness and missing-file reconciliation
+
+A missing marker is only written when the scan that produced it could see the whole folder. The
+importer therefore records, per root, whether its walk was complete:
+
+| Walk result | Missing-file reconciliation | `last_scanned_at` | Track rows |
+| --- | --- | --- | --- |
+| Every entry visited | Runs for that folder | Updated | Unseen files marked `missing_since` |
+| Traversal error in any subtree | **Skipped** for that folder | Unchanged | Kept as they are |
+| Cancelled during discovery | Skipped (no folder reconciled) | Unchanged | Kept as they are |
+| Cancelled while reading files | Skipped (no folder reconciled) | Unchanged | Kept as they are |
+
+An incomplete walk cannot tell "the file was deleted" apart from "the folder could not be read", so
+guessing would mark a whole subtree missing. `ImportSummary.incompleteScans` reports how many folders
+were left alone, and the import panel states the same count while the failure list names each
+unreadable path, because a quietly skipped reconciliation would look like a successful scan. Folders
+that *were* read completely are still reconciled in the same run.
+
+Cancellation is checked once per walked entry and once per file, and never emits progress during
+discovery: a cancel request stops the walk on the next entry instead of finishing a slow tree first.
 
 ## 5. Storage
 

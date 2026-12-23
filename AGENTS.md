@@ -57,7 +57,8 @@ that was not produced on Windows.
    and open a pull request; do not push directly to `main`.
 10. **Library data is user data.** Imports never move, rename, or delete user files. A file that
     disappears is marked missing (`missing_since`), never deleted from the database. Only explicit user
-    actions (remove folder) change what SONO remembers.
+    actions (remove folder) change what SONO remembers. Never reconcile missing files after an
+    incomplete or cancelled walk: an unreadable subtree is not a deleted subtree.
 11. **IPC payloads are untrusted.** Everything crossing the Tauri boundary is validated in
     `src/platform/` and `src/library/parse.ts` before the UI sees it. Unknown enum values and mistyped
     fields must fail loudly; never coerce a bad payload into a plausible one.

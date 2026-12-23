@@ -123,6 +123,14 @@ export function ImportStatus({
           {summary.skipped} unchanged
           {summary.failed > 0 ? ` · ${summary.failed} failed` : ''}
         </p>
+        {summary.incompleteScans > 0 ? (
+          <p className="sono-import__note sono-import__note--warning">
+            {summary.incompleteScans === 1
+              ? '1 folder could not be read completely'
+              : `${summary.incompleteScans} folders could not be read completely`}
+            . Missing files were not updated for {summary.incompleteScans === 1 ? 'it' : 'them'}.
+          </p>
+        ) : null}
         {summary.ignored > 0 ? (
           <p className="sono-import__note">
             {summary.ignored} non-audio {summary.ignored === 1 ? 'file was' : 'files were'} skipped.

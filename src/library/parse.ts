@@ -173,6 +173,7 @@ export function parseImportSummary(value: unknown): ImportSummary {
     failed: asNumber(record, 'failed', expected),
     ignored: asNumber(record, 'ignored', expected),
     cancelled: asBoolean(record, 'cancelled', expected),
+    incompleteScans: asNumber(record, 'incompleteScans', expected),
     failures,
   };
 }

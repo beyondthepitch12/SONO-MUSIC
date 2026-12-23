@@ -156,12 +156,46 @@ describe('parseImportSummary and parseImportProgress', () => {
       failed: 1,
       ignored: 3,
       cancelled: false,
+      incompleteScans: 0,
       failures: [{ path: '/music/broken.mp3', reason: 'Could not read audio metadata' }],
     });
 
     expect(summary.imported).toBe(6);
     expect(summary.ignored).toBe(3);
+    expect(summary.incompleteScans).toBe(0);
     expect(summary.failures[0]?.path).toBe('/music/broken.mp3');
+  });
+
+  it('surfaces an incomplete scan instead of hiding it', () => {
+    const summary = parseImportSummary({
+      discovered: 2,
+      imported: 0,
+      updated: 0,
+      skipped: 0,
+      failed: 1,
+      ignored: 0,
+      cancelled: true,
+      incompleteScans: 1,
+      failures: [{ path: '/music/locked', reason: 'Could not read folder entry: denied' }],
+    });
+
+    expect(summary.cancelled).toBe(true);
+    expect(summary.incompleteScans).toBe(1);
+  });
+
+  it('rejects a summary that omits the incomplete scan count', () => {
+    expect(() =>
+      parseImportSummary({
+        discovered: 1,
+        imported: 1,
+        updated: 0,
+        skipped: 0,
+        failed: 0,
+        ignored: 0,
+        cancelled: false,
+        failures: [],
+      }),
+    ).toThrow(/import summary/);
   });
 
   it('reads progress events and their phase', () => {

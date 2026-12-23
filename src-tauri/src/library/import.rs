@@ -5,6 +5,9 @@
 //! flag plus a progress callback. Every file is processed independently: one
 //! unreadable track never aborts the rest of the import.
 
+#[cfg(test)]
+use std::cell::Cell;
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -56,6 +59,7 @@ struct ImportCounters {
     failed: u32,
     ignored: u32,
     cancelled: bool,
+    incomplete_scans: u32,
     failures: Vec<ImportFailure>,
 }
 
@@ -69,6 +73,7 @@ impl ImportCounters {
             failed: 0,
             ignored: 0,
             cancelled: false,
+            incomplete_scans: 0,
             failures: Vec::new(),
         }
     }
@@ -105,9 +110,24 @@ impl ImportCounters {
             failed: self.failed,
             ignored: self.ignored,
             cancelled: self.cancelled,
+            incomplete_scans: self.incomplete_scans,
             failures: self.failures,
         }
     }
+}
+
+fn count_unique(files: &[PathBuf]) -> u32 {
+    let unique: HashSet<&PathBuf> = files.iter().collect();
+    u32::try_from(unique.len()).unwrap_or(u32::MAX)
+}
+
+/// Outcome of walking one root folder.
+///
+/// `complete` is the precondition for reconciling missing files: an interrupted or
+/// partially unreadable walk cannot tell "file deleted" apart from "file unseen".
+struct FolderScan {
+    root: PathBuf,
+    complete: bool,
 }
 
 enum FileOutcome {
@@ -130,7 +150,7 @@ pub fn import_paths(
 ) -> Result<ImportSummary, StorageError> {
     let mut counters = ImportCounters::new();
     let mut files: Vec<PathBuf> = Vec::new();
-    let mut folders: Vec<PathBuf> = Vec::new();
+    let mut folder_scans: Vec<FolderScan> = Vec::new();
 
     for root in roots {
         if cancel.load(Ordering::SeqCst) {
@@ -139,8 +159,21 @@ pub fn import_paths(
         }
 
         if root.is_dir() {
-            folders.push(root.clone());
-            collect_folder(root, &mut files, &mut counters);
+            let complete = collect_folder(root, cancel, &mut files, &mut counters);
+
+            // A cancelled discovery has no trustworthy file list, so nothing is
+            // written and no folder is reconciled. The summary still reports how
+            // many files were found before the walk stopped.
+            if cancel.load(Ordering::SeqCst) {
+                counters.cancelled = true;
+                counters.discovered = count_unique(&files);
+                return Ok(counters.into_summary());
+            }
+
+            folder_scans.push(FolderScan {
+                root: root.clone(),
+                complete,
+            });
         } else if root.is_file() {
             if metadata::is_supported_path(root) {
                 files.push(root.clone());
@@ -208,26 +241,66 @@ pub fn import_paths(
             current_file: None,
         });
 
-        for folder in &folders {
-            // A cancelled or failed scan leaves the missing markers alone: an
-            // unvisited file is not a missing file.
-            if folder.exists() {
-                library_repo::mark_missing_in_folder(conn, &describe(folder), &seen, now)?;
+        for scan in &folder_scans {
+            // An incomplete walk cannot distinguish a deleted file from one that
+            // was never visited, so its rows and markers stay exactly as they are.
+            if !scan.complete {
+                counters.incomplete_scans += 1;
+                continue;
             }
-            library_repo::mark_folder_scanned(conn, &describe(folder), now, !folder.exists())?;
+
+            let folder = describe(&scan.root);
+            let exists = scan.root.exists();
+            if exists {
+                library_repo::mark_missing_in_folder(conn, &folder, &seen, now)?;
+            }
+            library_repo::mark_folder_scanned(conn, &folder, now, !exists)?;
         }
     }
 
     Ok(counters.into_summary())
 }
 
-fn collect_folder(root: &Path, files: &mut Vec<PathBuf>, counters: &mut ImportCounters) {
+/// Walks one root folder and reports whether the walk visited everything readable.
+///
+/// Returns `false` when traversal reported an error or the caller cancelled, which
+/// is the signal `import_paths` uses to skip missing-file reconciliation.
+/// Cancellation is checked per entry and never emits progress, so a cancel request
+/// stops the walk promptly without flooding the IPC channel.
+fn collect_folder(
+    root: &Path,
+    cancel: &AtomicBool,
+    files: &mut Vec<PathBuf>,
+    counters: &mut ImportCounters,
+) -> bool {
+    // `filter_entry` cannot borrow `counters`, so deliberate traversal failures are
+    // collected here and folded into the counters after the walk.
+    let pruned: RefCell<Vec<(PathBuf, String)>> = RefCell::new(Vec::new());
+
     let walker = WalkDir::new(root)
         .follow_links(false)
         .into_iter()
-        .filter_entry(|entry| !is_hidden(entry.path()));
+        .filter_entry(|entry| {
+            if is_hidden(entry.path()) {
+                return false;
+            }
+            if let Some(reason) = forced_traversal_failure(entry.path()) {
+                pruned
+                    .borrow_mut()
+                    .push((entry.path().to_path_buf(), reason));
+                return false;
+            }
+            true
+        });
+
+    let mut complete = true;
 
     for entry in walker {
+        if cancel.load(Ordering::SeqCst) {
+            complete = false;
+            break;
+        }
+
         match entry {
             Ok(entry) => {
                 if !entry.file_type().is_file() {
@@ -235,12 +308,15 @@ fn collect_folder(root: &Path, files: &mut Vec<PathBuf>, counters: &mut ImportCo
                 }
                 if metadata::is_supported_path(entry.path()) {
                     files.push(entry.into_path());
+                    note_discovered_file(cancel, files.len());
                 } else {
                     counters.ignored += 1;
                 }
             }
             Err(error) => {
-                // Unreadable subdirectories are reported, not fatal.
+                // Unreadable subdirectories are reported, not fatal — but they make
+                // this scan incomplete, because their contents were never seen.
+                complete = false;
                 let path = error
                     .path()
                     .map(Path::to_path_buf)
@@ -249,7 +325,77 @@ fn collect_folder(root: &Path, files: &mut Vec<PathBuf>, counters: &mut ImportCo
             }
         }
     }
+
+    let pruned = pruned.into_inner();
+    if !pruned.is_empty() {
+        complete = false;
+        for (path, reason) in pruned {
+            counters.fail(&path, reason);
+        }
+    }
+
+    complete
 }
+
+#[cfg(test)]
+thread_local! {
+    /// Subtree a test wants traversal of to fail.
+    ///
+    /// A real unreadable directory cannot be produced portably: CI and containers
+    /// run tests as root, where mode bits do not deny access.
+    static FAILED_TRAVERSAL_ROOT: RefCell<Option<PathBuf>> = const { RefCell::new(None) };
+    /// Number of discovered files after which a test asks for cancellation.
+    static CANCEL_AFTER_FILE: Cell<Option<u32>> = const { Cell::new(None) };
+}
+
+#[cfg(test)]
+pub(crate) fn fail_traversal_under(path: &Path) {
+    FAILED_TRAVERSAL_ROOT.with(|slot| *slot.borrow_mut() = Some(path.to_path_buf()));
+}
+
+#[cfg(test)]
+pub(crate) fn cancel_after_discovering(files: u32) {
+    CANCEL_AFTER_FILE.with(|slot| slot.set(Some(files)));
+}
+
+/// Resets both hooks so a test cannot inherit another test's fault injection.
+#[cfg(test)]
+pub(crate) fn clear_test_hooks() {
+    FAILED_TRAVERSAL_ROOT.with(|slot| *slot.borrow_mut() = None);
+    CANCEL_AFTER_FILE.with(|slot| slot.set(None));
+}
+
+#[cfg(test)]
+fn forced_traversal_failure(path: &Path) -> Option<String> {
+    FAILED_TRAVERSAL_ROOT.with(|slot| {
+        slot.borrow()
+            .as_ref()
+            .filter(|blocked| path.starts_with(blocked))
+            .map(|_| "Simulated unreadable directory".to_owned())
+    })
+}
+
+#[cfg(not(test))]
+fn forced_traversal_failure(_path: &Path) -> Option<String> {
+    None
+}
+
+#[cfg(test)]
+fn note_discovered_file(cancel: &AtomicBool, discovered: usize) {
+    CANCEL_AFTER_FILE.with(|slot| {
+        let reached = slot
+            .get()
+            .and_then(|limit| usize::try_from(limit).ok())
+            .is_some_and(|limit| discovered >= limit);
+        if reached {
+            slot.set(None);
+            cancel.store(true, Ordering::SeqCst);
+        }
+    });
+}
+
+#[cfg(not(test))]
+fn note_discovered_file(_cancel: &AtomicBool, _discovered: usize) {}
 
 /// Skips dot-directories such as `.git` and OS metadata folders.
 fn is_hidden(path: &Path) -> bool {

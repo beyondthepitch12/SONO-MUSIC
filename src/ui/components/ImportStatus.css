@@ -38,6 +38,10 @@
   color: var(--sono-color-text-muted);
 }
 
+.sono-import__note--warning {
+  color: var(--sono-color-text);
+}
+
 .sono-import__file {
   font-family: ui-monospace, 'Cascadia Mono', Menlo, monospace;
   font-size: var(--sono-font-size-2xs);

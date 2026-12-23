@@ -190,6 +190,10 @@ pub struct ImportSummary {
     /// Files seen in a scanned folder that SONO does not import (photos, cues…).
     pub ignored: u32,
     pub cancelled: bool,
+    /// Folders whose traversal failed or was interrupted. Their missing-file
+    /// markers were left untouched, so the count tells the user why some tracks
+    /// may not have been reconciled.
+    pub incomplete_scans: u32,
     /// Bounded list of failures; `failed` carries the true total.
     pub failures: Vec<ImportFailure>,
 }

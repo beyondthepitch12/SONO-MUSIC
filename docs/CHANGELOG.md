@@ -32,6 +32,15 @@ Changed
 - `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/ROADMAP.md`, `docs/DEVELOPMENT.md`, `README.md`,
   and `AGENTS.md` updated for the library milestone.
 
+Fixed during review
+
+- Missing-file reconciliation now requires a complete walk: a traversal error or an interrupted scan no
+  longer marks tracks inside an unreadable subtree as missing, and no longer updates that folder's
+  `last_scanned_at`. `ImportSummary.incompleteScans` (and the import panel) report the folders that were
+  left alone.
+- Folder discovery checks cancellation per entry, stops promptly, writes nothing, and emits no progress
+  events for an abandoned scan.
+
 Not included
 
 - Playback, playlists, downloads, provider adapters, folder watching, and preference persistence.

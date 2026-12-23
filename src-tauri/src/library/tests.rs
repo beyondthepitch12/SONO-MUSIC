@@ -5,14 +5,16 @@
 //! No mocks — the point is to prove the actual read/write path works.
 
 use std::path::{Path, PathBuf};
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use lofty::config::WriteOptions;
 use lofty::file::{AudioFile, TaggedFileExt};
 use lofty::picture::{MimeType, Picture, PictureType};
 use lofty::tag::{Accessor, ItemKey, Tag, TagType};
 
-use super::import::import_paths;
+use super::import::{
+    cancel_after_discovering, clear_test_hooks, fail_traversal_under, import_paths,
+};
 use super::metadata::{self, MetadataError};
 use crate::models::{ImportPhase, ImportProgress, TrackQuery};
 use crate::storage::library_repo;
@@ -121,6 +123,12 @@ fn tagged_wav(directory: &TempDir, name: &str) -> PathBuf {
     path
 }
 
+fn tagged_wav_at(path: &Path) -> PathBuf {
+    write_wav(path, 1).expect("write wav");
+    tag_wav(path, true);
+    path.to_path_buf()
+}
+
 fn untagged_wav(directory: &TempDir, name: &str) -> PathBuf {
     let path = directory.join(name);
     write_wav(&path, 1).expect("write wav");
@@ -146,6 +154,15 @@ fn import(
     )
     .expect("import runs");
     (summary, events)
+}
+
+fn folder_by_path(storage: &Storage, path: &Path) -> crate::models::LibraryFolder {
+    let path = path.display().to_string();
+    library_repo::list_folders(storage.connection())
+        .expect("list folders")
+        .into_iter()
+        .find(|folder| folder.path == path)
+        .expect("folder is remembered")
 }
 
 fn all_tracks(storage: &Storage) -> Vec<crate::models::Track> {
@@ -456,5 +473,195 @@ fn folders_are_remembered_and_rescanned() {
         all_tracks(&storage).len(),
         1,
         "removing a folder keeps the tracks"
+    );
+}
+
+#[test]
+fn an_unreadable_subdirectory_never_marks_its_tracks_missing() {
+    let directory = TempDir::new("incomplete-scan");
+    let music = TempDir::new("incomplete-music");
+    let locked = music.join("locked");
+    std::fs::create_dir_all(&locked).expect("create subdirectory");
+    tagged_wav_at(&locked.join("nested.wav"));
+    tagged_wav(&music, "top.wav");
+
+    let storage = storage_with_artwork(&directory);
+    let folder_path = music.path.display().to_string();
+    library_repo::upsert_folder(storage.connection(), &folder_path, 10).expect("add folder");
+
+    let (first, _) = import(&storage, std::slice::from_ref(&music.path));
+    assert_eq!(first.imported, 2, "both files import on a healthy scan");
+    let scanned_at = folder_by_path(&storage, &music.path)
+        .last_scanned_at
+        .expect("a complete scan records the time");
+
+    // Second scan: the subdirectory cannot be read, so its contents are unseen.
+    fail_traversal_under(&locked);
+    let (second, _) = import(&storage, std::slice::from_ref(&music.path));
+    clear_test_hooks();
+
+    assert_eq!(second.incomplete_scans, 1, "the failed walk is reported");
+    assert!(
+        second
+            .failures
+            .iter()
+            .any(|failure| failure.path.ends_with("locked")),
+        "the unreadable directory is named: {:?}",
+        second.failures
+    );
+
+    let tracks = all_tracks(&storage);
+    assert_eq!(tracks.len(), 2, "no record was removed");
+    assert!(
+        tracks.iter().all(|track| !track.is_missing),
+        "unseen files are not missing files"
+    );
+    assert_eq!(
+        folder_by_path(&storage, &music.path).last_scanned_at,
+        Some(scanned_at),
+        "an incomplete scan does not claim to have scanned the folder"
+    );
+}
+
+#[test]
+fn complete_folders_still_reconcile_when_another_folder_is_incomplete() {
+    let directory = TempDir::new("mixed-scan");
+    let healthy = TempDir::new("mixed-healthy");
+    let damaged = TempDir::new("mixed-damaged");
+    let locked = damaged.join("locked");
+    std::fs::create_dir_all(&locked).expect("create subdirectory");
+
+    let deleted = tagged_wav(&healthy, "deleted.wav");
+    tagged_wav(&healthy, "kept.wav");
+    tagged_wav_at(&locked.join("nested.wav"));
+
+    let storage = storage_with_artwork(&directory);
+    for folder in [&healthy.path, &damaged.path] {
+        library_repo::upsert_folder(storage.connection(), &folder.display().to_string(), 10)
+            .expect("add folder");
+    }
+    let roots = [healthy.path.clone(), damaged.path.clone()];
+    let (first, _) = import(&storage, &roots);
+    assert_eq!(first.imported, 3);
+    let damaged_scanned_at = folder_by_path(&storage, &damaged.path)
+        .last_scanned_at
+        .expect("scanned");
+
+    std::fs::remove_file(&deleted).expect("delete a file from the healthy folder");
+    fail_traversal_under(&locked);
+    let (second, _) = import(&storage, &roots);
+    clear_test_hooks();
+
+    assert_eq!(second.incomplete_scans, 1);
+    let tracks = all_tracks(&storage);
+    assert_eq!(tracks.len(), 3, "every record survives");
+
+    let deleted_track = tracks
+        .iter()
+        .find(|track| track.file_path.ends_with("deleted.wav"))
+        .expect("record for the deleted file");
+    assert!(
+        deleted_track.is_missing,
+        "the fully scanned folder still reconciles"
+    );
+    let nested_track = tracks
+        .iter()
+        .find(|track| track.file_path.ends_with("nested.wav"))
+        .expect("record inside the unreadable subtree");
+    assert!(
+        !nested_track.is_missing,
+        "the incomplete folder is left alone"
+    );
+    assert_eq!(
+        folder_by_path(&storage, &damaged.path).last_scanned_at,
+        Some(damaged_scanned_at)
+    );
+}
+
+#[test]
+fn cancelling_during_discovery_abandons_the_scan_without_reconciling() {
+    let directory = TempDir::new("cancel-discovery");
+    let music = TempDir::new("cancel-discovery-music");
+    let first = tagged_wav(&music, "one.wav");
+    tagged_wav(&music, "two.wav");
+    tagged_wav(&music, "three.wav");
+
+    let storage = storage_with_artwork(&directory);
+    let folder_path = music.path.display().to_string();
+    library_repo::upsert_folder(storage.connection(), &folder_path, 10).expect("add folder");
+    import(&storage, std::slice::from_ref(&music.path));
+    let scanned_at = folder_by_path(&storage, &music.path)
+        .last_scanned_at
+        .expect("scanned");
+
+    std::fs::remove_file(&first).expect("delete a file that reconciliation would flag");
+    cancel_after_discovering(1);
+    let (summary, events) = import(&storage, std::slice::from_ref(&music.path));
+    clear_test_hooks();
+
+    assert!(summary.cancelled, "the summary says the scan was cancelled");
+    assert_eq!(
+        summary.discovered, 1,
+        "the walk stopped after the first file instead of reading the whole folder"
+    );
+    assert_eq!(summary.imported, 0, "a cancelled scan writes nothing");
+    assert_eq!(summary.incomplete_scans, 0, "nothing was reconciled");
+    assert!(
+        events.is_empty(),
+        "an abandoned discovery emits no progress events"
+    );
+
+    let tracks = all_tracks(&storage);
+    assert_eq!(tracks.len(), 3, "records are preserved");
+    assert!(
+        tracks.iter().all(|track| !track.is_missing),
+        "a cancelled discovery never marks files missing"
+    );
+    assert_eq!(
+        folder_by_path(&storage, &music.path).last_scanned_at,
+        Some(scanned_at),
+        "the folder is not marked as rescanned"
+    );
+}
+
+#[test]
+fn cancelling_after_discovery_never_reconciles_missing_files() {
+    let directory = TempDir::new("cancel-processing");
+    let music = TempDir::new("cancel-processing-music");
+    let first = tagged_wav(&music, "one.wav");
+    tagged_wav(&music, "two.wav");
+
+    let storage = storage_with_artwork(&directory);
+    import(&storage, std::slice::from_ref(&music.path));
+    std::fs::remove_file(&first).expect("delete a file");
+
+    let cancel = AtomicBool::new(false);
+    let mut events = Vec::new();
+    let summary = import_paths(
+        storage.connection(),
+        storage.artwork_dir(),
+        std::slice::from_ref(&music.path),
+        &cancel,
+        &mut |progress| {
+            if progress.phase == ImportPhase::Scanning {
+                cancel.store(true, Ordering::SeqCst);
+            }
+            events.push(progress);
+        },
+    )
+    .expect("import runs");
+
+    assert!(summary.cancelled);
+    assert!(
+        events
+            .iter()
+            .any(|event| event.phase == ImportPhase::Scanning),
+        "the scan phase was reported before the cancel landed"
+    );
+    let tracks = all_tracks(&storage);
+    assert_eq!(tracks.len(), 2);
+    assert!(
+        tracks.iter().all(|track| !track.is_missing),
+        "an interrupted run leaves markers untouched"
     );
 }
