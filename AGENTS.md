@@ -9,8 +9,9 @@ anything, and update it when you learn something that future sessions must know.
 - Stack: Tauri 2 (Rust) + React 19 + TypeScript + Vite 8 + SQLite (`rusqlite`, bundled) + plain CSS
   with design tokens.
 - Targets: Windows desktop `.exe` first, Android second, browser third.
-- Current milestone: **1 — foundation complete, awaiting review.** No library scanning, no audio
-  engine, no downloads. Do not start Milestone 2 without explicit approval.
+- Current milestone: **2 — local library implemented on a branch, awaiting review.** Import, metadata,
+  artwork, library browsing, and local search exist. No audio engine, no playlists, no downloads. Do not
+  start Milestone 3 without explicit approval.
 
 ## Commands
 
@@ -54,6 +55,14 @@ that was not produced on Windows.
    with `npx tauri icon <source.png>`.
 9. **Git.** Never force-push, never rewrite published history, never commit secrets. Work on a branch
    and open a pull request; do not push directly to `main`.
+10. **Library data is user data.** Imports never move, rename, or delete user files. A file that
+    disappears is marked missing (`missing_since`), never deleted from the database. Only explicit user
+    actions (remove folder) change what SONO remembers.
+11. **IPC payloads are untrusted.** Everything crossing the Tauri boundary is validated in
+    `src/platform/` and `src/library/parse.ts` before the UI sees it. Unknown enum values and mistyped
+    fields must fail loudly; never coerce a bad payload into a plausible one.
+12. **Metadata comes from files.** Embed tags are the only source of truth. The single fallback allowed
+    is the file name for a missing title tag. Never guess an artist, album, or year.
 
 ## Where code goes
 
@@ -66,7 +75,9 @@ that was not produced on Windows.
 | Domain logic | the owning feature module (`src/library`, `src/playback`, …) |
 | Tauri call | `src/platform/` only, wrapped in a typed `Result` |
 | SQL / schema | `src-tauri/migrations/000N_*.sql` + `src-tauri/src/storage/migrations.rs` |
-| New Rust command | `src-tauri/src/lib.rs` (or a module) + `generate_handler!` + typed TS parser |
+| New Rust command | `src-tauri/src/commands/` + register in `generate_handler!` (as `commands::<module>::<fn>`) + typed TS parser |
+| Library query | `src-tauri/src/storage/library_repo.rs` (fixed sort allow-list, no raw SQL from the UI) |
+| Library UI piece | `src/ui/components/` (`TrackTable`, `AlbumGrid`, `ArtistList`, `FolderList`, `Artwork`) |
 | Design value | `src/theme/tokens.css` — never hard-code colours or sizes |
 
 ## Style
@@ -85,7 +96,9 @@ that was not produced on Windows.
 - New SQL: migration tests covering creation, idempotency, and constraints.
 - New UI: at minimum a rendering/behaviour test when the component has logic; pure markup may rely on
   manual verification with a screenshot.
-- Update `docs/DEVELOPMENT.md` with any new command and its actual result.
+- Library changes: `cd src-tauri && cargo test` (importer/repository tests) and `npm test` (IPC parsing,
+  formatting, artwork cache). Add a fixture-based Rust test for any new metadata field.
+- Update `docs/DEVELOPMENT.md` and `docs/CHANGELOG.md` with any new command and its actual result.
 
 ## Before you finish
 

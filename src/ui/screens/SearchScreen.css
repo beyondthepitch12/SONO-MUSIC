@@ -1,0 +1,22 @@
+.sono-search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sono-space-5);
+  padding-bottom: var(--sono-space-6);
+}
+
+.sono-search__field {
+  max-width: 30rem;
+}
+
+.sono-search__status,
+.sono-search__summary {
+  font-size: var(--sono-font-size-sm);
+  color: var(--sono-color-text-muted);
+}
+
+.sono-search__results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sono-space-5);
+}

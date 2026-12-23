@@ -1,14 +1,30 @@
 import { OFFLINE_ACCOUNT_STATE } from '@/accounts';
+import { useLibraryFolders } from '@/library/hooks';
 import { DEFAULT_PREFERENCES } from '@/preferences';
 
 /**
- * Settings shows the real default preference values the shell runs with.
- * Editing and persistence arrive in Milestone 6, so nothing here pretends to save.
+ * Settings shows the real default preference values the shell runs with, plus
+ * the folders the library actually stores. Editing arrives in Milestone 6, so
+ * nothing here pretends to save.
  */
 export function SettingsScreen() {
   const preferences = DEFAULT_PREFERENCES;
+  const folderState = useLibraryFolders();
 
   const label = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+
+  const foldersState = (() => {
+    if (folderState.status === 'loading') {
+      return 'Reading…';
+    }
+    if (folderState.status === 'error') {
+      return 'Unavailable in this environment';
+    }
+    if (folderState.folders.length === 0) {
+      return 'None added';
+    }
+    return folderState.folders.map((folder) => folder.path).join(', ');
+  })();
 
   return (
     <div>
@@ -50,9 +66,9 @@ export function SettingsScreen() {
         <h2 className="sono-section__title">Library</h2>
         <div className="sono-data-list">
           <div className="sono-data-list__row">
-            <span className="sono-data-list__label">Watched folders</span>
+            <span className="sono-data-list__label">Music folders</span>
             <span className="sono-data-list__value sono-data-list__value--muted">
-              {preferences.library.folders.length === 0 ? 'None added' : preferences.library.folders.join(', ')}
+              {foldersState}
             </span>
           </div>
           <div className="sono-data-list__row">
@@ -89,8 +105,9 @@ export function SettingsScreen() {
       </section>
 
       <p className="sono-note">
-        Preferences are read-only in this milestone. Editing and persistence arrive in Milestone 6. SONO requires no
-        account and collects no analytics.
+        Preferences are read-only in this milestone. Editing and persistence arrive in Milestone 6. Folders are
+        scanned when you add them or press Rescan; watching folders automatically is not implemented yet. SONO
+        requires no account and collects no analytics.
       </p>
     </div>
   );

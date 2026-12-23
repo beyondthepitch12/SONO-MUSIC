@@ -1,0 +1,105 @@
+.sono-tracks__scroll {
+  overflow-x: auto;
+}
+
+.sono-tracks {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: auto;
+}
+
+.sono-tracks th {
+  padding: var(--sono-space-2) var(--sono-space-3);
+  border-bottom: 1px solid var(--sono-color-border);
+  font-size: var(--sono-font-size-2xs);
+  font-weight: var(--sono-font-weight-medium);
+  letter-spacing: var(--sono-tracking-label);
+  text-transform: uppercase;
+  color: var(--sono-color-text-muted);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.sono-tracks__row td {
+  padding: var(--sono-space-2) var(--sono-space-3);
+  vertical-align: middle;
+}
+
+.sono-tracks__row + .sono-tracks__row td {
+  border-top: 1px solid var(--sono-color-border);
+}
+
+.sono-tracks__row:hover td {
+  background-color: var(--sono-color-overlay);
+}
+
+.sono-tracks__row[data-missing='true'] .sono-tracks__title {
+  color: var(--sono-color-text-muted);
+}
+
+.sono-tracks__index {
+  width: 2.5rem;
+  font-size: var(--sono-font-size-xs);
+  color: var(--sono-color-text-muted);
+  text-align: right;
+}
+
+.sono-tracks__title-cell {
+  display: flex;
+  align-items: center;
+  gap: var(--sono-space-3);
+  min-width: 14rem;
+}
+
+.sono-tracks__title-text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sono-tracks__title {
+  overflow: hidden;
+  font-size: var(--sono-font-size-sm);
+  color: var(--sono-color-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sono-tracks__subtitle {
+  overflow: hidden;
+  font-size: var(--sono-font-size-2xs);
+  letter-spacing: var(--sono-tracking-wide);
+  color: var(--sono-color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sono-tracks__artist,
+.sono-tracks__album {
+  max-width: 16rem;
+  overflow: hidden;
+  font-size: var(--sono-font-size-xs);
+  color: var(--sono-color-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sono-tracks__format,
+.sono-tracks__duration {
+  font-size: var(--sono-font-size-xs);
+  color: var(--sono-color-text-muted);
+  white-space: nowrap;
+}
+
+.sono-tracks__duration {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+  .sono-tracks__album,
+  .sono-tracks__format {
+    display: none;
+  }
+}

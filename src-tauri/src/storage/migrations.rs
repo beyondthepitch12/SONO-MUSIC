@@ -17,11 +17,18 @@ pub struct Migration {
     pub sql: &'static str,
 }
 
-pub const MIGRATIONS: &[Migration] = &[Migration {
-    version: 1,
-    name: "initial",
-    sql: include_str!("../../migrations/0001_initial.sql"),
-}];
+pub const MIGRATIONS: &[Migration] = &[
+    Migration {
+        version: 1,
+        name: "initial",
+        sql: include_str!("../../migrations/0001_initial.sql"),
+    },
+    Migration {
+        version: 2,
+        name: "library_metadata",
+        sql: include_str!("../../migrations/0002_library_metadata.sql"),
+    },
+];
 
 pub fn latest_version() -> i64 {
     MIGRATIONS.last().map_or(0, |migration| migration.version)
@@ -167,6 +174,41 @@ mod tests {
             result.is_err(),
             "custom artwork without a path must be rejected"
         );
+    }
+
+    #[test]
+    fn upgrading_from_version_one_preserves_existing_rows() {
+        let conn = memory_connection();
+        let first = &MIGRATIONS[0];
+        conn.execute_batch(first.sql).expect("apply version 1 only");
+        conn.pragma_update(None, "user_version", first.version)
+            .expect("mark version 1");
+        conn.execute(
+            "INSERT INTO tracks (id, title, artist_name, duration_ms, file_path, added_at)
+             VALUES ('t1', 'Old Track', 'Old Artist', 1000, '/music/old.mp3', 5)",
+            [],
+        )
+        .expect("insert a version 1 row");
+
+        let version = apply(&conn).expect("upgrade to latest");
+
+        assert_eq!(version, latest_version());
+        let (title, album_artist, missing_since): (String, Option<String>, Option<i64>) = conn
+            .query_row(
+                "SELECT title, album_artist, missing_since FROM tracks WHERE id = 't1'",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+            )
+            .expect("row survives the upgrade");
+        assert_eq!(title, "Old Track");
+        assert_eq!(album_artist, None);
+        assert_eq!(missing_since, None);
+
+        conn.execute(
+            "UPDATE tracks SET album_artist = 'New Artist', missing_since = 1 WHERE id = 't1'",
+            [],
+        )
+        .expect("new columns are writable");
     }
 
     #[test]

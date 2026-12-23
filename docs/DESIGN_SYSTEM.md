@@ -178,6 +178,73 @@ closes from the player bar; the shell grid handles the layout change.
 
 Wordmark above tagline, used in the sidebar header. Do not add a wave glyph until the asset exists.
 
+### Button (`.sono-button`)
+
+Pill outline button, `--sono-font-size-xs`, wide tracking. Variants:
+
+| Variant | Use |
+| --- | --- |
+| default | Secondary action (`Add folder`, `Rescan`, `Try again`) |
+| `--primary` | The one primary action on a screen (`Import music`) |
+| `--ghost` | Quiet action in a dense row (`Cancel`, `Remove`, `Asc`) |
+| `--small` | Inline actions inside list rows and panels |
+
+Disabled buttons drop to 35% opacity. Every disabled button must make the reason obvious from context
+(for example, `Rescan library` is disabled until a folder exists).
+
+### Text field and select (`.sono-field`, `.sono-select`)
+
+The search field is a pill with a leading thin icon; focus is shown by the border, never by a coloured
+ring. `input[type="search"]` keeps the native clear affordance. Selects use the same pill geometry and
+stay muted until hovered so they do not compete with content.
+
+### Segmented tabs (`.sono-tabs`)
+
+Pill container of uppercase tabs, `aria-selected` drives the active surface. Used for the library views
+(Tracks / Albums / Artists / Folders). Tabs change what is displayed in place; they do not navigate.
+
+### Badge (`.sono-badge`)
+
+Small uppercase label for a factual state, currently only `--warning` ("Missing file"). A badge states
+what the data says; it is never decoration.
+
+### Alert (`.sono-alert`)
+
+Bordered panel for a real failure: title, the underlying message, and at most two actions. Use
+`--sono-color-danger` only here and for destructive warnings.
+
+### Progress (`.sono-progress`)
+
+Three-pixel track with a silver fill and `role="progressbar"`. The width is `processed / total` as
+reported by the importer; when the total is unknown the bar stays empty rather than animating.
+
+### Artwork well (`.sono-artwork`)
+
+Square image container, `--sono-radius-sm` at 34px, `--sono-radius-md` at larger sizes. Without artwork
+it shows a surface well with a 35%-opacity note glyph: never generated or stock imagery. Images load
+when they scroll into view through a bounded LRU cache of object URLs.
+
+### Track table (`.sono-tracks`)
+
+Columns: index (track number, or an em dash), title with subtitle (album · format), artist, album,
+format, length. Rows are not clickable until playback exists. Missing files keep their row with a
+`Missing file` badge and muted title.
+
+### Album grid (`.sono-albums`)
+
+Responsive grid of 150px minimum cards: artwork well, album title, artist · track count. Albums are
+derived from imported tags; the untagged group is labelled `Unknown album`.
+
+### Artist list (`.sono-artists`)
+
+Bordered rows with a circular initial, the artist name, and `N tracks · N albums`. Untagged tracks are
+grouped as `Unknown artist`.
+
+### Folder list (`.sono-folders`)
+
+Remembered music folders with their path, track count, and last scan time, plus `Rescan` and `Remove`
+actions. `Remove` only stops future scans; the copy says so explicitly because tracks are kept.
+
 ## 7. Playlist artwork states
 
 Playlists support exactly three states, and the database enforces them:
@@ -190,7 +257,16 @@ Playlists support exactly three states, and the database enforces them:
 
 Never substitute stock photography, generated album art, or another track's artwork.
 
-## 8. Accessibility
+## 8. Honest content rules for data views
+
+- Unknown metadata renders as `Unknown artist`, `Unknown album`, or `—`. Never guess a value from a
+  filename unless the tag is genuinely absent and the fallback is documented (the importer falls back
+  to the file name for the *title* only).
+- Counts shown in the footer (`6 tracks · 2 folders`) come from the query, not from the rendered rows.
+- Empty, loading, and error states are distinct. An error names what failed and offers a retry; an empty
+  state explains why it is empty and what to do next.
+
+## 9. Accessibility
 
 - Contrast: `#FFFFFF` on `#0B0B0B` is about 19.7:1; `#A0A0A0` on `#0B0B0B` is about 7.5:1. Both pass
   WCAG AA and AAA for body text.

@@ -1,7 +1,7 @@
 # Development Guide
 
-Everything below was executed on the machine that produced Milestone 1 unless a step is explicitly
-marked as untested.
+Everything below was executed on the machine that produced Milestones 1 and 2 unless a step is
+explicitly marked as untested.
 
 ## 1. Prerequisites
 
@@ -51,7 +51,12 @@ npm run desktop:dev    # Tauri window pointed at the dev server
 ```
 
 The browser preview has no Tauri bridge. Diagnostics reports "Running in a browser preview. Launch the
-desktop shell to read storage diagnostics." instead of inventing values.
+desktop shell to read storage diagnostics." instead of inventing values, and the Library screen shows
+"Open SONO on the desktop" rather than a fake library, because every library call returns
+`platform-unavailable` in a browser.
+
+The file picker (`npm run dev` included) only works inside the Tauri window: the dialog plugin is a Rust
+plugin, so the browser preview cannot open it. Test import and rescan with `npm run desktop:dev`.
 
 ## 3. Checks and builds
 
@@ -59,10 +64,10 @@ desktop shell to read storage diagnostics." instead of inventing values.
 | --- | --- | --- |
 | `npm run typecheck` | `tsc --noEmit` for app and node configs | Yes |
 | `npm run lint` | ESLint over the repository | Yes |
-| `npm test` | Vitest unit tests (4 files, 20 tests) | Yes |
+| `npm test` | Vitest unit tests (7 files, 50 tests) | Yes |
 | `npm run build` | `tsc -b` plus Vite production bundle into `dist/` | Yes |
 | `cd src-tauri && cargo check --all-targets` | Rust type check, warning-free | Yes |
-| `cd src-tauri && cargo test` | Rust unit tests (10 tests) | Yes |
+| `cd src-tauri && cargo test` | Rust unit and integration tests (40 tests) | Yes |
 | `cd src-tauri && cargo fmt --check` | Rust formatting gate (also enforced in CI) | Yes |
 | `npm run desktop:build` | Windows installer via NSIS | **Not tested** (Linux container) |
 | `npx tauri build --no-bundle` | Desktop binary without installer | See note below |
@@ -84,7 +89,23 @@ job on `ubuntu-24.04` with the Tauri system packages installed. Both jobs passed
 (workflow run 51118560724, pull request #1). If a runner image changes package names, update the apt
 list in the workflow and this document together.
 
-## 4. Database
+## 4. Library development notes
+
+- The importer reads tags and audio properties with `lofty`; nothing is inferred from the file name
+  except the title fallback for files with no title tag.
+- `cargo test --lib` exercises the importer against WAV fixtures generated at test time (tags written
+  with `lofty`, then read back), a broken file, an unsupported extension, and a file that disappears
+  before a rescan. No sample music ships in the repository.
+- Import and rescan run on a blocking worker with their own SQLite connection. Progress arrives on
+  `sono://import-progress`; the frontend validates the payload and rejects unknown phases instead of
+  silently dropping events.
+- Cover art is written to `app_data_dir()/artwork/` and read back through `library_read_artwork` as raw
+  bytes. The UI caches object URLs in a small LRU (`src/ui/components/artworkCache.ts`) and revokes them
+  on eviction.
+- To try the library by hand: run `npm run desktop:dev`, press **Import music** or **Add folder**, pick a
+  folder of audio files, then switch between the Tracks, Albums, Artists, and Folders tabs.
+
+## 5. Database
 
 - File: `app_data_dir()/sono.sqlite3` (Windows: `%APPDATA%\app.sono.music\sono.sqlite3`).
 - Schema version: `PRAGMA user_version`.
@@ -97,7 +118,7 @@ Adding a migration:
 3. Never edit an applied migration; add a new one.
 4. Run `cargo test` — the migration tests assert ordering, idempotency, and table creation.
 
-## 5. Code style
+## 6. Code style
 
 - TypeScript strict, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `erasableSyntaxOnly`.
   Constructor parameter properties are not allowed; declare fields explicitly.
@@ -108,7 +129,7 @@ Adding a migration:
   values from `src/theme/tokens.css` only.
 - Rust: `cargo fmt` defaults, `clippy` clean where practical, no `unwrap()` on user-facing paths.
 
-## 6. Troubleshooting
+## 7. Troubleshooting
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
@@ -117,10 +138,13 @@ Adding a migration:
 | `failed to load libwebkit2gtk-4.1` (Linux) | Tauri system packages missing | Run the apt command in section 1 |
 | Vite blocks a host (`Blocked request`) | Dev server accessed through a proxy hostname | Use `npm run dev -- --host` locally, or add `server.allowedHosts` for your proxy |
 | `database is locked` | Second writer or an unfinished WAL checkpoint | Close other SONO instances; WAL allows one writer at a time |
+| Import finds nothing | The folder has no files with a supported extension | Check `library_supported_formats`; unsupported files are counted as ignored, not imported |
+| Every track shows "Missing file" | The drive or folder moved since the last scan | Re-add the folder, then rescan; reconnecting a network drive also works |
+| Cover art missing | The file carries no embedded picture | SONO never fetches artwork; only embedded images are used |
 | Slow first Rust build | 260+ crates compiled from scratch | Subsequent builds reuse `src-tauri/target/` |
 | Low memory during build | 8 GB machine, dual core | Build one target at a time; do not run `cargo build` and `vite build` concurrently |
 
-## 7. Verified environment (Milestone 1)
+## 8. Verified environment (Milestone 2)
 
 ```text
 Node.js      v24.22.3
@@ -128,7 +152,9 @@ npm          12.2.2
 rustc        1.100.1 (20ddd0171 2025-11-25)
 cargo        1.100.1 (3acc79c0c 2025-11-05)
 Platform     Linux container (x86_64), no display server
-Results      typecheck pass · lint pass · vitest 20/20 pass · vite build pass
-             cargo check pass (0 warnings) · cargo test 10/10 pass
-Not verified Windows installer build, Windows runtime behaviour, audio playback
+Results      typecheck pass · lint pass · vitest 50/50 pass · vite build pass
+             cargo check --all-targets pass (0 warnings) · cargo clippy --all-targets clean
+             cargo test 40/40 pass
+Not verified Windows installer build, Windows runtime behaviour, audio playback,
+             importing a large real music collection (only generated fixtures and manual picks)
 ```

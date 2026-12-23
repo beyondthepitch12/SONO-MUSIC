@@ -1,0 +1,85 @@
+.sono-import {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sono-space-2);
+  max-width: 46rem;
+  padding: var(--sono-space-3) var(--sono-space-4);
+  border: 1px solid var(--sono-color-border);
+  border-radius: var(--sono-radius-md);
+  background-color: rgba(255, 255, 255, 0.03);
+}
+
+.sono-import__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sono-space-3);
+}
+
+.sono-import__title {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sono-space-2);
+  font-size: var(--sono-font-size-sm);
+  color: var(--sono-color-text);
+}
+
+.sono-import__count {
+  font-size: var(--sono-font-size-2xs);
+  letter-spacing: var(--sono-tracking-wide);
+  color: var(--sono-color-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.sono-import__line,
+.sono-import__note,
+.sono-import__file {
+  font-size: var(--sono-font-size-xs);
+  color: var(--sono-color-text-muted);
+}
+
+.sono-import__file {
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, monospace;
+  font-size: var(--sono-font-size-2xs);
+  word-break: break-all;
+}
+
+.sono-import__failures {
+  font-size: var(--sono-font-size-xs);
+  color: var(--sono-color-text-muted);
+}
+
+.sono-import__failures summary {
+  cursor: pointer;
+  letter-spacing: var(--sono-tracking-wide);
+}
+
+.sono-import__failures ul {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sono-space-2);
+  max-height: 12rem;
+  margin-top: var(--sono-space-2);
+  overflow-y: auto;
+}
+
+.sono-import__failure {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding-left: var(--sono-space-3);
+  border-left: 1px solid var(--sono-color-border-strong);
+}
+
+.sono-import__failure-path {
+  font-family: ui-monospace, 'Cascadia Mono', Menlo, monospace;
+  font-size: var(--sono-font-size-2xs);
+  color: var(--sono-color-text);
+  word-break: break-all;
+}
+
+.sono-import__failure-reason {
+  font-size: var(--sono-font-size-2xs);
+  color: var(--sono-color-danger);
+  word-break: break-word;
+}

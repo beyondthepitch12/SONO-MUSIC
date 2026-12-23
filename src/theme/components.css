@@ -164,3 +164,199 @@
 .sono-log__message {
   color: var(--sono-color-text);
 }
+
+/* ---------- Buttons ---------- */
+.sono-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sono-space-2);
+  padding: 0.45rem 0.95rem;
+  border: 1px solid var(--sono-color-border);
+  border-radius: var(--sono-radius-pill);
+  font-size: var(--sono-font-size-xs);
+  letter-spacing: var(--sono-tracking-wide);
+  color: var(--sono-color-text);
+  white-space: nowrap;
+  transition:
+    background-color var(--sono-duration-fast) var(--sono-ease-standard),
+    border-color var(--sono-duration-fast) var(--sono-ease-standard),
+    opacity var(--sono-duration-fast) var(--sono-ease-standard);
+}
+
+.sono-button:hover:not(:disabled) {
+  background-color: var(--sono-color-overlay-hover);
+  border-color: var(--sono-color-border-strong);
+}
+
+.sono-button:disabled {
+  opacity: 0.35;
+}
+
+.sono-button--primary {
+  background-color: var(--sono-color-accent-strong);
+  border-color: transparent;
+  color: var(--sono-color-bg);
+  font-weight: var(--sono-font-weight-medium);
+}
+
+.sono-button--primary:hover:not(:disabled) {
+  background-color: #d9d9d9;
+  border-color: transparent;
+}
+
+.sono-button--ghost {
+  border-color: transparent;
+  color: var(--sono-color-text-muted);
+}
+
+.sono-button--small {
+  padding: 0.25rem 0.6rem;
+  font-size: var(--sono-font-size-2xs);
+  letter-spacing: var(--sono-tracking-label);
+  text-transform: uppercase;
+}
+
+/* ---------- Fields ---------- */
+.sono-field {
+  display: flex;
+  align-items: center;
+  gap: var(--sono-space-2);
+  padding: 0.4rem 0.85rem;
+  border: 1px solid var(--sono-color-border);
+  border-radius: var(--sono-radius-pill);
+  background-color: rgba(255, 255, 255, 0.03);
+  color: var(--sono-color-text-muted);
+  transition: border-color var(--sono-duration-fast) var(--sono-ease-standard);
+}
+
+.sono-field:focus-within {
+  border-color: var(--sono-color-border-strong);
+}
+
+.sono-field input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: none;
+  color: var(--sono-color-text);
+  font: inherit;
+  font-size: var(--sono-font-size-sm);
+  letter-spacing: var(--sono-tracking-normal);
+}
+
+.sono-field input::placeholder {
+  color: var(--sono-color-text-muted);
+}
+
+.sono-field input:focus {
+  outline: none;
+}
+
+.sono-select {
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--sono-color-border);
+  border-radius: var(--sono-radius-pill);
+  background-color: transparent;
+  color: var(--sono-color-text-muted);
+  font: inherit;
+  font-size: var(--sono-font-size-xs);
+  letter-spacing: var(--sono-tracking-wide);
+}
+
+.sono-select:hover {
+  color: var(--sono-color-text);
+  border-color: var(--sono-color-border-strong);
+}
+
+/* ---------- Segmented tabs ---------- */
+.sono-tabs {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--sono-color-border);
+  border-radius: var(--sono-radius-pill);
+}
+
+.sono-tabs__tab {
+  padding: 0.3rem 0.85rem;
+  border-radius: var(--sono-radius-pill);
+  font-size: var(--sono-font-size-2xs);
+  letter-spacing: var(--sono-tracking-label);
+  text-transform: uppercase;
+  color: var(--sono-color-text-muted);
+  transition:
+    background-color var(--sono-duration-fast) var(--sono-ease-standard),
+    color var(--sono-duration-fast) var(--sono-ease-standard);
+}
+
+.sono-tabs__tab:hover {
+  color: var(--sono-color-text);
+}
+
+.sono-tabs__tab[aria-selected='true'] {
+  background-color: var(--sono-color-surface);
+  color: var(--sono-color-text);
+}
+
+/* ---------- Badges and alerts ---------- */
+.sono-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border: 1px solid var(--sono-color-border-strong);
+  border-radius: var(--sono-radius-sm);
+  font-size: var(--sono-font-size-2xs);
+  letter-spacing: var(--sono-tracking-label);
+  text-transform: uppercase;
+  color: var(--sono-color-text-muted);
+  white-space: nowrap;
+}
+
+.sono-badge--warning {
+  border-color: rgba(224, 96, 79, 0.45);
+  color: var(--sono-color-danger);
+}
+
+.sono-alert {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sono-space-2);
+  padding: var(--sono-space-3) var(--sono-space-4);
+  border: 1px solid rgba(224, 96, 79, 0.35);
+  border-radius: var(--sono-radius-md);
+  background-color: rgba(224, 96, 79, 0.08);
+}
+
+.sono-alert__title {
+  font-size: var(--sono-font-size-sm);
+  color: var(--sono-color-text);
+}
+
+.sono-alert__body {
+  font-size: var(--sono-font-size-xs);
+  line-height: var(--sono-line-height-relaxed);
+  color: var(--sono-color-text-muted);
+  word-break: break-word;
+}
+
+.sono-alert__actions {
+  display: flex;
+  gap: var(--sono-space-2);
+  padding-top: var(--sono-space-1);
+}
+
+/* ---------- Progress ---------- */
+.sono-progress {
+  position: relative;
+  overflow: hidden;
+  height: 3px;
+  border-radius: var(--sono-radius-pill);
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.sono-progress__bar {
+  height: 100%;
+  background-color: var(--sono-color-accent-strong);
+  transition: width var(--sono-duration-fast) linear;
+}
