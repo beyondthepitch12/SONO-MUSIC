@@ -3,6 +3,55 @@
 What actually shipped, milestone by milestone. Anything listed here was exercised on Linux; the Windows
 installer has not been built anywhere yet. See `docs/DEVELOPMENT.md` for the exact commands and results.
 
+## Milestone 3 — Playback engine (branch `milestone-3-playback`)
+
+Added
+
+- Rust audio engine (`src-tauri/src/playback/`) on one dedicated worker thread: `queue.rs` (order and
+  selection), `session.rs` (state machine), `output.rs` (`AudioOutput` trait, rodio/CPAL implementation,
+  fake output for tests), `engine.rs` (worker, request/reply channel, `sono://playback-state` events),
+  and `mod.rs` (snapshot and request contracts).
+- Sixteen playback commands: state, play track, play list from an index, play queue index, enqueue,
+  remove from queue, clear queue, next, previous, pause, resume, stop, seek, set volume, set muted, and
+  supported formats. Each returns the resulting snapshot; the worker also emits it as an event.
+- Snapshots carry a monotonic `revision`; the frontend drops stale payloads so a late position tick
+  cannot repaint the player with the previous track.
+- Frontend playback module: contract types, IPC payload validation, revision-guarded reducer, shared
+  store with `usePlayback`, `useTrackPlay`, and `useSupportedPlaybackFormats`, plus `formats.ts` for
+  format gating.
+- Player bar with real transport controls, a seek slider that commits on release, volume and mute,
+  and honest status text (loading, backend error, browser-preview notice).
+- Now-playing panel with the real queue: play an entry, remove an entry, clear the queue, current-row
+  highlighting.
+- Track rows can be played, paused, or added to the queue; rows with missing files or undecodable
+  formats have no Play control.
+- `docs/WINDOWS_PLAYBACK_CHECKLIST.md`: the manual verification that must run on Windows before
+  playback is called verified.
+- Transport keyboard shortcuts (Space, Ctrl+←/→, Ctrl+↑/↓, Ctrl+M, media keys) with a pure resolver
+  that ignores text fields and focused buttons, plus a shortcut list in the now-playing panel.
+- 58 new Rust tests (103 total) covering the queue, the state machine, every failure path, the
+  `loading`-before-`playing` guarantee, and real WAV decoding and seeking; 28 new frontend tests
+  (80 total) for payload validation, the revision guard, format gating, and shortcut resolution.
+
+Changed
+
+- `src-tauri/Cargo.toml`: `rust-version` raised from 1.85 to 1.87 (rodio 0.23) and `rodio` 0.23 added
+  with only the codec features SONO uses.
+- `track_by_id` in `library_repo.rs` is no longer test-only; playback resolves ids through it.
+- `parseIpcError` moved to `src/core/errors.ts` so library and playback share one error mapping;
+  `src/library/parse.ts` re-exports it.
+- `RepeatMode` moved to `src/preferences`, where it is documented as a preference the engine does not
+  honour yet.
+- CI installs `libasound2-dev` and runs `cargo clippy --all-targets -- -D warnings`.
+
+Not delivered in this milestone (tracked in `docs/ROADMAP.md`)
+
+- Shuffle, repeat, gapless transitions, crossfade, and equaliser.
+- Media Session / SMTC integration, so the Windows media overlay and hardware media keys do not
+  control SONO.
+- Queue persistence across restarts.
+- Windows build and audio verification.
+
 ## Milestone 2 — Local library and metadata (branch `milestone-2-local-library`)
 
 Added

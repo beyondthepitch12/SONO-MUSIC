@@ -11,7 +11,7 @@ explicitly marked as untested.
 | --- | --- | --- |
 | Node.js | 24.22.3 | 22.12+ required (`package.json` engines) |
 | npm | 12.2.2 | Ships with Node 24 |
-| Rust | 1.100.1 | `rust-version = 1.77.2` in `src-tauri/Cargo.toml` |
+| Rust | 1.100.1 | `rust-version = 1.87` in `src-tauri/Cargo.toml` (rodio 0.23 requires it) |
 | Cargo | 1.100.1 | Installed through rustup |
 
 Install Rust with rustup:
@@ -39,8 +39,15 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 sudo apt-get update
 sudo apt-get install -y build-essential pkg-config libssl-dev \
   libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev \
-  libayatana-appindicator3-dev libxdo-dev file
+  libayatana-appindicator3-dev libxdo-dev file \
+  libasound2-dev
 ```
+
+`libasound2-dev` (ALSA development headers) is required by `cpal`, the audio backend behind rodio.
+Without it the Rust build fails at `alsa-sys`. CI installs it for the same reason.
+
+Linux is a development environment only: it has no equivalent of the Windows audio session that
+SONO targets, so audio output is verified on Windows (see section 4).
 
 ## 2. Install and run
 
@@ -64,17 +71,19 @@ plugin, so the browser preview cannot open it. Test import and rescan with `npm 
 | --- | --- | --- |
 | `npm run typecheck` | `tsc --noEmit` for app and node configs | Yes |
 | `npm run lint` | ESLint over the repository | Yes |
-| `npm test` | Vitest unit tests (7 files, 52 tests) | Yes |
+| `npm test` | Vitest unit tests (11 files, 80 tests) | Yes |
 | `npm run build` | `tsc -b` plus Vite production bundle into `dist/` | Yes |
 | `cd src-tauri && cargo check --all-targets` | Rust type check, warning-free | Yes |
-| `cd src-tauri && cargo test` | Rust unit and integration tests (45 tests) | Yes |
+| `cd src-tauri && cargo clippy --all-targets -- -D warnings` | Rust lints, warnings denied (also in CI) | Yes |
+| `cd src-tauri && cargo test` | Rust unit and integration tests (103 tests) | Yes |
 | `cd src-tauri && cargo fmt --check` | Rust formatting gate (also enforced in CI) | Yes |
 | `npm run desktop:build` | Windows installer via NSIS | **Not tested** (Linux container) |
 | `npx tauri build --no-bundle` | Desktop binary without installer | See note below |
 
 Note on the last row: a Linux `npx tauri build --no-bundle` was run in this environment to validate the
-desktop configuration end to end. It succeeded in 2m50s and produced a 14 MB release binary at
-`src-tauri/target/release/sono`. It is a Linux result and must not be reported as a Windows result.
+desktop configuration end to end, including the audio stack. It succeeded (release compile 1m15s) and
+produced a 19 MB release binary at `src-tauri/target/release/sono`; the audio crates add roughly 5 MB
+over the Milestone 2 binary. It is a Linux result and must not be reported as a Windows result.
 
 ### Where artefacts land
 
@@ -84,12 +93,41 @@ desktop configuration end to end. It succeeded in 2m50s and produced a 14 MB rel
 
 ### Continuous integration
 
-`.github/workflows/ci.yml` runs two jobs: frontend checks on `ubuntu-latest` and the Rust format/test
-job on `ubuntu-24.04` with the Tauri system packages installed. Both jobs passed on the first run
-(workflow run 51118560724, pull request #1). If a runner image changes package names, update the apt
-list in the workflow and this document together.
+`.github/workflows/ci.yml` runs two jobs: frontend checks on `ubuntu-latest` and the Rust
+format/test/clippy job on `ubuntu-24.04` with the Tauri system packages and `libasound2-dev`
+installed. If a runner image changes package names, update the apt list in the workflow and this
+document together.
 
-## 4. Library development notes
+## 4. Playback development notes
+
+The audio engine lives in `src-tauri/src/playback/`:
+
+| File | Responsibility |
+| --- | --- |
+| `mod.rs` | Contracts: `PlaybackStatus`, `PlaybackSnapshot`, `QueueEntry`, `PlaybackRequest`, error codes |
+| `queue.rs` | Ordered queue and current index. Pure data, unit tested |
+| `session.rs` | State machine: transport, queue operations, seek clamping, volume, device-loss handling |
+| `output.rs` | `AudioOutput` trait, the rodio implementation, and the fake output used by tests |
+| `engine.rs` | The `sono-audio` worker thread, request/reply channel, and `sono://playback-state` events |
+| `tests.rs` | State-machine tests, decoder tests, and the `loading`-before-`playing` guarantee |
+
+Practical notes:
+
+- The engine is device-independent in tests. `cargo test` needs no sound card and no ALSA device: the
+  fake output records calls, so queue behaviour is asserted exactly.
+- The decoder tests write a real PCM WAV to the temp directory and decode it through rodio. They prove
+  decoding, duration reporting, and seeking work; they cannot prove audio reaches a speaker.
+- Do not add a second place that opens an output stream. One device, one worker, one owner.
+- Do not move the position clock into the frontend. If the position looks wrong, the bug is in the
+  engine or in how the snapshot is read.
+- Supported formats are listed once, in `PLAYABLE_EXTENSIONS` (`output.rs`), and served to the UI by
+  `playback_supported_formats`. Adding a decoder means adding its extension there.
+- Real output on Windows is verified manually with `docs/WINDOWS_PLAYBACK_CHECKLIST.md`. Do not claim
+  Windows playback works until that checklist has been executed and recorded.
+- Transport shortcuts live in `src/playback/shortcuts.ts`. The mapping is a pure function
+  (`resolvePlaybackShortcut`) so it is tested without a DOM; the hook only attaches it to `window`.
+
+## 5. Library development notes
 
 - The importer reads tags and audio properties with `lofty`; nothing is inferred from the file name
   except the title fallback for files with no title tag.
@@ -111,7 +149,7 @@ list in the workflow and this document together.
 - To try the library by hand: run `npm run desktop:dev`, press **Import music** or **Add folder**, pick a
   folder of audio files, then switch between the Tracks, Albums, Artists, and Folders tabs.
 
-## 5. Database
+## 6. Database
 
 - File: `app_data_dir()/sono.sqlite3` (Windows: `%APPDATA%\app.sono.music\sono.sqlite3`).
 - Schema version: `PRAGMA user_version`.
@@ -124,7 +162,7 @@ Adding a migration:
 3. Never edit an applied migration; add a new one.
 4. Run `cargo test` — the migration tests assert ordering, idempotency, and table creation.
 
-## 6. Code style
+## 7. Code style
 
 - TypeScript strict, `noUncheckedIndexedAccess`, `exactOptionalPropertyTypes`, `erasableSyntaxOnly`.
   Constructor parameter properties are not allowed; declare fields explicitly.
@@ -135,7 +173,7 @@ Adding a migration:
   values from `src/theme/tokens.css` only.
 - Rust: `cargo fmt` defaults, `clippy` clean where practical, no `unwrap()` on user-facing paths.
 
-## 7. Troubleshooting
+## 8. Troubleshooting
 
 | Symptom | Cause | Fix |
 | --- | --- | --- |
@@ -150,17 +188,19 @@ Adding a migration:
 | Slow first Rust build | 260+ crates compiled from scratch | Subsequent builds reuse `src-tauri/target/` |
 | Low memory during build | 8 GB machine, dual core | Build one target at a time; do not run `cargo build` and `vite build` concurrently |
 
-## 8. Verified environment (Milestone 2)
+## 9. Verified environment (Milestone 3)
 
 ```text
 Node.js      v24.22.3
 npm          12.2.2
 rustc        1.100.1 (20ddd0171 2025-11-25)
 cargo        1.100.1 (3acc79c0c 2025-11-05)
-Platform     Linux container (x86_64), no display server
-Results      typecheck pass · lint pass · vitest 52/52 pass · vite build pass
-             cargo check --all-targets pass (0 warnings) · cargo clippy --all-targets clean
-             cargo test 45/45 pass
-Not verified Windows installer build, Windows runtime behaviour, audio playback,
-             importing a large real music collection (only generated fixtures and manual picks)
+System       libasound2-dev 1.2.14 (ALSA headers for cpal), pkg-config
+Platform     Linux container (x86_64), no display server, no audio device
+Results      typecheck pass · lint pass · vitest 80/80 pass · vite build pass
+             cargo check --all-targets pass (0 warnings)
+             cargo clippy --all-targets -- -D warnings pass
+             cargo test 103/103 pass (playback state machine + real WAV decode/seek)
+Not verified Windows installer build, Windows runtime behaviour, audio reaching a speaker,
+             gapless transitions, media keys, importing a large real music collection
 ```

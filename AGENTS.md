@@ -9,9 +9,10 @@ anything, and update it when you learn something that future sessions must know.
 - Stack: Tauri 2 (Rust) + React 19 + TypeScript + Vite 8 + SQLite (`rusqlite`, bundled) + plain CSS
   with design tokens.
 - Targets: Windows desktop `.exe` first, Android second, browser third.
-- Current milestone: **2 — local library implemented on a branch, awaiting review.** Import, metadata,
-  artwork, library browsing, and local search exist. No audio engine, no playlists, no downloads. Do not
-  start Milestone 3 without explicit approval.
+- Current milestone: **3 — playback engine implemented on a branch, awaiting review.** Milestones 1 and
+  2 are merged. Local playback, the queue, and the player UI exist; shuffle, repeat, gapless playback,
+  media keys, transport shortcuts, and queue persistence do not. Do not start Milestone 4 without
+  explicit approval.
 
 ## Commands
 
@@ -26,8 +27,12 @@ npm run build              # tsc -b && vite build -> dist/
 npm run desktop:build      # Windows installer (requires a Windows host)
 cd src-tauri && cargo check --all-targets
 cd src-tauri && cargo test
+cd src-tauri && cargo clippy --all-targets -- -D warnings
 cd src-tauri && cargo fmt
 ```
+
+The Rust build needs ALSA development headers on Linux (`libasound2-dev`); without them `alsa-sys`
+fails to build. CI installs it.
 
 All of these must pass before a milestone is declared complete. Never report a Windows build result
 that was not produced on Windows.
@@ -64,6 +69,17 @@ that was not produced on Windows.
     fields must fail loudly; never coerce a bad payload into a plausible one.
 12. **Metadata comes from files.** Embed tags are the only source of truth. The single fallback allowed
     is the file name for a missing title tag. Never guess an artist, album, or year.
+13. **Playback state comes from the audio worker.** The UI never starts a position timer, never assumes
+    a track is playing, and never animates a progress bar on its own. If the engine says `paused`, the
+    UI shows paused. One output stream, one worker thread, one owner: do not open a second device.
+14. **Only claim formats the decoder supports.** `PLAYABLE_EXTENSIONS` in
+    `src-tauri/src/playback/output.rs` is the single list. The importer may catalogue more formats, but
+    playback must answer `unsupported-format` for anything without a codec instead of failing quietly.
+15. **Playback failures are shown, never hidden.** Every transport command returns the resulting state,
+    including an `error` with a stable code. Do not swallow a playback error, retry silently, or fall
+    back to a different track than the one the user asked for.
+16. **Do not claim Windows playback works** until `docs/WINDOWS_PLAYBACK_CHECKLIST.md` has been executed
+    on Windows and its result table filled in.
 
 ## Where code goes
 
@@ -79,6 +95,10 @@ that was not produced on Windows.
 | New Rust command | `src-tauri/src/commands/` + register in `generate_handler!` (as `commands::<module>::<fn>`) + typed TS parser |
 | Library query | `src-tauri/src/storage/library_repo.rs` (fixed sort allow-list, no raw SQL from the UI) |
 | Library UI piece | `src/ui/components/` (`TrackTable`, `AlbumGrid`, `ArtistList`, `FolderList`, `Artwork`) |
+| Playback command | `src-tauri/src/commands/playback.rs` + `PlaybackRequest` in `src-tauri/src/playback/mod.rs` |
+| Playback behaviour | `src-tauri/src/playback/session.rs` (state machine) or `queue.rs` (order); add a test in `playback/tests.rs` |
+| Audio device / decoder work | `src-tauri/src/playback/output.rs` only — keep it behind `AudioOutput` |
+| Playback UI state | `src/playback/store.ts` + `state.ts`; components read `usePlayback()` |
 | Design value | `src/theme/tokens.css` — never hard-code colours or sizes |
 
 ## Style
@@ -99,6 +119,9 @@ that was not produced on Windows.
   manual verification with a screenshot.
 - Library changes: `cd src-tauri && cargo test` (importer/repository tests) and `npm test` (IPC parsing,
   formatting, artwork cache). Add a fixture-based Rust test for any new metadata field.
+- Playback changes: extend `src-tauri/src/playback/tests.rs` using `FakeOutput` for state-machine
+  behaviour (no sound card required). Real decoding is tested with a generated WAV. Anything that needs
+  a speaker is a Windows checklist step, not a unit test.
 - Update `docs/DEVELOPMENT.md` and `docs/CHANGELOG.md` with any new command and its actual result.
 
 ## Before you finish
