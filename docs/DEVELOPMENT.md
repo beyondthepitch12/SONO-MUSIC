@@ -30,6 +30,12 @@ curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 4. **Node.js 22.12+** for the frontend build.
 5. **NSIS** — not installed manually; `tauri build` downloads it into the Cargo cache on first run.
 
+No audio SDK is required. rodio 0.23 and cpal 0.18 reach Windows audio through WASAPI using the
+`windows` crate, and ASIO is a compile-time opt-in that SONO leaves off (`CPAL_ASIO_DIR` unset), so the
+Steinberg SDK is never needed. The C++ workload is still required because `rusqlite` compiles bundled
+SQLite from C source. `docs/WINDOWS_PLAYBACK_CHECKLIST.md` section 1 records the check and the exact
+error each missing prerequisite produces.
+
 > Windows packaging has **not** been executed. There was no Windows host available while building this
 > milestone. The first person to run `npm run desktop:build` on Windows must report the result.
 
