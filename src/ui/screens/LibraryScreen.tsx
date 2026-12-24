@@ -1,12 +1,15 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
-import type { SortDirection, TrackSortField } from '@/library';
+import type { SortDirection, Track, TrackSortField } from '@/library';
 import {
   DEFAULT_LIBRARY_QUERY,
   useDebouncedValue,
   useLibrary,
   useLibraryImport,
 } from '@/library/hooks';
+import { isPlayableFile } from '@/playback/formats';
+import { playbackActions, useSupportedPlaybackFormats } from '@/playback/store';
+import { useTrackPlay } from '@/playback/useTrackPlay';
 import { AlbumGrid } from '@/ui/components/AlbumGrid';
 import { ArtistList } from '@/ui/components/ArtistList';
 import { EmptyState } from '@/ui/components/EmptyState';
@@ -51,6 +54,17 @@ export function LibraryScreen() {
 
   const library = useLibrary(query);
   const importer = useLibraryImport(library.refresh);
+  const formats = useSupportedPlaybackFormats();
+
+  const isPlayableTrack = useCallback(
+    (track: Track) => !track.isMissing && isPlayableFile(track.filePath, formats),
+    [formats],
+  );
+  const playableIds = useMemo(
+    () => library.tracks.filter(isPlayableTrack).map((track) => track.id),
+    [library.tracks, isPlayableTrack],
+  );
+  const playback = useTrackPlay(playableIds);
 
   const hasSearch = search.trim().length > 0;
   const isBrowserPreview = library.error?.code === 'platform-unavailable';
@@ -77,6 +91,15 @@ export function LibraryScreen() {
           disabled={isBusy}
         >
           Add folder
+        </button>
+        <button
+          type="button"
+          className="sono-button"
+          onClick={() => void playbackActions.playTracks(playableIds, 0)}
+          disabled={playableIds.length === 0}
+          title="Plays the tracks listed here, in the current order"
+        >
+          Play all
         </button>
         <button
           type="button"
@@ -202,7 +225,14 @@ export function LibraryScreen() {
                 />
               )
             ) : (
-              <TrackTable tracks={library.tracks} />
+              <TrackTable
+                currentTrackId={playback.currentTrackId}
+                isPlayable={isPlayableTrack}
+                isPlaying={playback.isPlaying}
+                onEnqueue={(track) => void playbackActions.enqueue([track.id])}
+                onPlay={(track) => playback.play(track.id)}
+                tracks={library.tracks}
+              />
             )
           ) : null}
 

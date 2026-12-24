@@ -360,3 +360,40 @@
   background-color: var(--sono-color-accent-strong);
   transition: width var(--sono-duration-fast) linear;
 }
+
+/* ---------- Range slider ---------- */
+.sono-slider {
+  height: 16px;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.sono-slider:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.sono-slider::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: var(--sono-radius-pill);
+  background-color: rgba(255, 255, 255, 0.14);
+}
+
+.sono-slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 10px;
+  height: 10px;
+  margin-top: -4px;
+  border-radius: var(--sono-radius-pill);
+  background-color: var(--sono-color-text);
+}
+
+.sono-slider:disabled::-webkit-slider-thumb {
+  background-color: var(--sono-color-text-muted);
+}
+
+.sono-slider:focus-visible {
+  outline: 1px solid var(--sono-color-accent);
+  outline-offset: 4px;
+}

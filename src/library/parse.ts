@@ -6,7 +6,7 @@
  * inside the library UI.
  */
 
-import { SonoError, toSonoError, type SonoErrorCode } from '@/core/errors';
+import { SonoError } from '@/core/errors';
 import { asTrackId } from '@/core/ids';
 import type {
   Album,
@@ -205,27 +205,4 @@ export function parseImportProgress(value: unknown): ImportProgress {
   };
 }
 
-const KNOWN_CODES: readonly SonoErrorCode[] = [
-  'invalid-input',
-  'storage-unavailable',
-  'platform-unavailable',
-  'import-in-progress',
-  'artwork-not-found',
-  'unsupported-file',
-];
-
-/** Maps a rejected command into a `SonoError`, keeping the backend's code. */
-export function parseIpcError(cause: unknown): SonoError {
-  if (typeof cause === 'object' && cause !== null) {
-    const record = cause as Payload;
-    const code = record['code'];
-    const message = record['message'];
-
-    if (typeof message === 'string' && message.length > 0) {
-      const mapped = KNOWN_CODES.find((known) => known === code) ?? 'unknown';
-      return new SonoError(mapped, message, { cause });
-    }
-  }
-
-  return toSonoError(cause);
-}
+export { parseIpcError } from '@/core/errors';
