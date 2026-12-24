@@ -9,6 +9,7 @@ mod commands;
 mod error;
 mod library;
 mod models;
+mod playback;
 mod storage;
 
 use std::path::{Path, PathBuf};
@@ -20,6 +21,7 @@ use serde::Serialize;
 use tauri::Manager;
 
 use crate::error::CommandError;
+use crate::playback::engine::{PlaybackEngine, PlaybackHandle};
 use crate::storage::Storage;
 
 /// Storage is opened once at startup. A failure is reported to the UI rather than
@@ -34,6 +36,7 @@ pub struct AppState {
     storage: Mutex<StorageState>,
     import_running: AtomicBool,
     import_cancel: AtomicBool,
+    playback: PlaybackEngine,
 }
 
 #[derive(Clone)]
@@ -111,6 +114,10 @@ impl AppStateHandle {
         Ok(ImportGuard {
             state: self.clone(),
         })
+    }
+
+    pub fn playback(&self) -> &PlaybackHandle {
+        self.0.playback.handle()
     }
 
     pub fn cancel_flag(&self) -> &AtomicBool {
@@ -215,6 +222,7 @@ pub fn run() {
                 storage: Mutex::new(state),
                 import_running: AtomicBool::new(false),
                 import_cancel: AtomicBool::new(false),
+                playback: PlaybackEngine::start(app.handle().clone()),
             });
 
             app.manage(handle);
@@ -235,7 +243,30 @@ pub fn run() {
             commands::library::library_rescan_all,
             commands::library::library_rescan_folder,
             commands::library::library_supported_formats,
+            commands::playback::playback_clear_queue,
+            commands::playback::playback_enqueue,
+            commands::playback::playback_next,
+            commands::playback::playback_pause,
+            commands::playback::playback_play_queue_index,
+            commands::playback::playback_play_track,
+            commands::playback::playback_play_tracks,
+            commands::playback::playback_previous,
+            commands::playback::playback_remove_from_queue,
+            commands::playback::playback_resume,
+            commands::playback::playback_seek,
+            commands::playback::playback_set_muted,
+            commands::playback::playback_set_volume,
+            commands::playback::playback_state,
+            commands::playback::playback_stop,
+            commands::playback::playback_supported_formats,
         ])
-        .run(tauri::generate_context!())
-        .expect("SONO failed to start");
+        .build(tauri::generate_context!())
+        .expect("SONO failed to start")
+        .run(|app_handle, event| {
+            if let tauri::RunEvent::Exit = event {
+                if let Some(state) = app_handle.try_state::<AppStateHandle>() {
+                    state.playback().shutdown();
+                }
+            }
+        });
 }

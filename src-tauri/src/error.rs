@@ -6,6 +6,7 @@
 
 use serde::Serialize;
 
+use crate::playback::PlaybackError;
 use crate::storage::StorageError;
 
 #[derive(Debug, Clone, Serialize)]
@@ -39,6 +40,12 @@ impl std::fmt::Display for CommandError {
 }
 
 impl std::error::Error for CommandError {}
+
+impl From<PlaybackError> for CommandError {
+    fn from(error: PlaybackError) -> Self {
+        Self::new(error.code, error.message)
+    }
+}
 
 impl From<rusqlite::Error> for CommandError {
     fn from(error: rusqlite::Error) -> Self {
