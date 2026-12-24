@@ -14,15 +14,26 @@ every error path — they cannot cover WASAPI, a real speaker, or a real device 
 | Item | Value |
 | --- | --- |
 | Branch | `milestone-3-playback` |
-| Commit | `feb43e7659ccee2e637f032a516f2731d131adf1` |
+| Code under test | `feb43e7659ccee2e637f032a516f2731d131adf1` (the playback implementation) |
+| Later commits | Documentation only. This checklist was revised after the code commit, so the branch head is newer than the code commit |
 | Pull request | <https://github.com/beyondthepitch12/SONO-MUSIC/pull/3> |
 | Version | 0.1.0 |
 
-Confirm the commit after checkout. If this prints anything else, stop: you are testing different code.
+Verify after checkout that the code you build is the code that was reviewed. The second command must
+list files under `docs/` only; if it lists anything else, stop and report it.
 
 ```powershell
 git rev-parse HEAD
-# feb43e7659ccee2e637f032a516f2731d131adf1
+# b45c30f… or newer
+
+git diff --stat feb43e7659ccee2e637f032a516f2731d131adf1 HEAD
+# expected: one or two files, both under docs/
+```
+
+If you would rather test the exact code commit with no documentation changes on top:
+
+```powershell
+git checkout feb43e7659ccee2e637f032a516f2731d131adf1
 ```
 
 ## 1. Prerequisites
