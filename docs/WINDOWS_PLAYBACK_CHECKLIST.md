@@ -15,35 +15,100 @@ every error path — they cannot cover WASAPI, a real speaker, or a real device 
 | --- | --- |
 | Branch | `milestone-3-playback` |
 | Code under test | `feb43e7659ccee2e637f032a516f2731d131adf1` (the playback implementation) |
-| Later commits | Documentation only. This checklist was revised after the code commit, so the branch head is newer than the code commit |
+| Later commits | Documentation and CI only. This checklist and the Windows build workflow were added after the code commit, so the branch head is newer than the code commit |
 | Pull request | <https://github.com/beyondthepitch12/SONO-MUSIC/pull/3> |
 | Version | 0.1.0 |
 
-Verify after checkout that the code you build is the code that was reviewed. The second command must
-list files under `docs/` only; if it lists anything else, stop and report it.
+There are two ways to get a build. **Path A needs nothing installed on your machine** and is what you
+want. Path B compiles locally and is the fallback.
+
+| | Path A — GitHub Actions artifact | Path B — local build |
+| --- | --- | --- |
+| Install required | none (a browser, or the `gh` CLI) | ~4 GB: MSVC build tools, Rust, Node 24 |
+| Time | download only | 10–20 minutes |
+| Build host | GitHub-hosted Windows Server 2022 | your laptop |
+| Same binary? | yes, built from this branch | rebuilt from the same lockfiles |
+
+Neither path tests audio. Compilation and packaging cannot prove that WASAPI reaches a speaker;
+sections 5 and 6 below are what does.
+
+## 1. Path A — download the CI build
+
+The `Windows installer` workflow (`.github/workflows/windows-installer.yml`) builds the NSIS installer
+on a Windows runner and uploads it as an artifact. It runs on every push to `milestone-3-playback` that
+touches something other than documentation.
+
+### A1. Find the run
+
+In the browser: repository → **Actions** → **Windows installer** → the newest run on
+`milestone-3-playback`. The run title shows the commit subject, and the artifact name contains the
+short SHA.
+
+With the `gh` CLI, from any directory:
 
 ```powershell
-git rev-parse HEAD
-# b45c30f… or newer
-
-git diff --stat feb43e7659ccee2e637f032a516f2731d131adf1 HEAD
-# expected: one or two files, both under docs/
+gh run list --repo beyondthepitch12/SONO-MUSIC --workflow windows-installer.yml --branch milestone-3-playback --limit 5
 ```
 
-If you would rather test the exact code commit with no documentation changes on top:
+### A2. Download the artifact
+
+In the browser: open the run → **Artifacts** → `sono-windows-x64-<short-sha>`.
+
+With `gh` (`RUN_ID` from A1 — `gh` can prompt for a repository, so pass `-R`):
 
 ```powershell
-git checkout feb43e7659ccee2e637f032a516f2731d131adf1
+gh run download RUN_ID --repo beyondthepitch12/SONO-MUSIC --dir .\sono-ci
+Get-ChildItem -Recurse .\sono-ci
 ```
 
-## 1. Prerequisites
+You should see four files:
+
+| File | What it is |
+| --- | --- |
+| `SONO_0.1.0_x64-setup.exe` | NSIS installer, per-user, Start menu entry `SONO` |
+| `sono.exe` | Portable binary — runs without installing |
+| `SHA256SUMS.txt` | Checksums for both executables |
+| `BUILD-INFO.txt` | Commit, run URL, and the note that audio was not tested |
+
+### A3. Verify the download
+
+```powershell
+Get-Content .\sono-ci\sono-windows-x64-*\SHA256SUMS.txt
+Get-FileHash .\sono-ci\sono-windows-x64-*\*.exe -Algorithm SHA256 | Select-Object Hash, Path
+```
+
+The hashes must match. `BUILD-INFO.txt` must name the commit printed in the run summary — if it names a
+different commit, stop and report it.
+
+### A4. Run it
+
+```powershell
+# portable: no install, fastest way to iterate
+Start-Process .\sono-ci\sono-windows-x64-*\sono.exe
+
+# or the installer
+Start-Process .\sono-ci\sono-windows-x64-*\SONO_0.1.0_x64-setup.exe
+```
+
+Windows will warn that the publisher is unknown, because the build is not code-signed: choose **More
+info → Run anyway**. That is expected and is not a defect in the build.
+
+Artifacts expire after 14 days. If the run you need is gone, ask for a rebuild — any push to the branch
+produces a new one.
+
+## 2. Path B — build it on your machine (fallback)
+
+Use this only if Path A is unavailable, or if you need the `[sono] …` engine log lines, which the
+release build does not print.
+
+### B1. Prerequisites
 
 | Requirement | Why SONO needs it | Check |
 | --- | --- | --- |
 | Windows 10 1809+ or Windows 11, x64 | Tauri 2 and WASAPI targets | `winver` |
 | Visual Studio 2022 Build Tools, workload **Desktop development with C++** (MSVC v143 + Windows 10/11 SDK) | `rusqlite` compiles SQLite from C source with `cc`, the Windows API crates need the SDK import libraries, and Tauri needs `link.exe` | `cl.exe` and `link.exe` resolve in a *Developer PowerShell* |
 | Rust, MSVC toolchain, 1.87 or newer | `rust-version = 1.87` because of rodio 0.23 | `rustc -V` and `rustup show` (host must contain `msvc`) |
-| WebView2 runtime | Tauri renders the UI with it; preinstalled on Windows 11 and current Windows 10 | `Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'` (an error here means it is missing) |
+| WebView2 runtime | Tauri renders the UI with it; preinstalled on Windows 11 and current Windows 10 | `Get-ItemProperty 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'` |
 | Node.js 24 and npm | Frontend build | `node -v`, `npm -v` |
 | An enabled output device (speakers or headphones) | SONO has no silent fallback: with no device it reports `audio-device-unavailable` | Windows Settings → System → Sound |
 | ~4 GB free disk, internet for the first build | Cargo registry, Tauri downloads NSIS and the WebView2 bootstrapper on the first Windows build | `Get-PSDrive C` |
@@ -77,65 +142,61 @@ error: failed to run custom build command for `libsqlite3-sys v0.41.0`
 
 That message means "install the C++ workload", not "SONO's audio stack is broken".
 
-## 2. Get the code
+### B2. Get the code
+
+Verify that the code you build is the code that was reviewed. The `git diff` command must list files
+under `docs/` and `.github/` only; if it lists anything else, stop and report it.
 
 ```powershell
 git clone https://github.com/beyondthepitch12/SONO-MUSIC.git
 cd SONO-MUSIC
 git checkout milestone-3-playback
 git rev-parse HEAD
+
+git diff --name-only feb43e7659ccee2e637f032a516f2731d131adf1 HEAD
+# expected: docs/ and .github/ only
+
 npm ci
 ```
 
-## 3. Build
+### B3. Build
 
-### 3a. First: a dev build with visible logs (recommended for the audio checks)
+For the engine's log lines (`[sono] audio output opened: …`), use the dev build:
 
 ```powershell
 npm run desktop:dev
+# first compile 5-15 minutes; close the window, then Ctrl+C
 ```
 
-- The first run compiles the whole Rust tree: expect roughly 5–15 minutes on a laptop. Later runs are
-  seconds.
-- The SONO window opens by itself when the frontend and Rust are ready.
-- This terminal prints the engine's diagnostics, including the line that proves the output device
-  opened. Copy that line into your report.
-- Close the window, then `Ctrl + C` in the terminal to stop the dev server.
-
-### 3b. Then: the release build and installer
+For the installer and portable binary:
 
 ```powershell
 npm run desktop:build
 ```
-
-Expected artefacts:
 
 | File | Purpose |
 | --- | --- |
 | `src-tauri\target\release\sono.exe` | The application binary |
 | `src-tauri\target\release\bundle\nsis\SONO_0.1.0_x64-setup.exe` | Per-user installer (Tauri may add a suffix to the name) |
 
-Record both paths and sizes. A `cargo build` on its own is not a packaged build, and a Linux build is
-not a Windows result.
+The release build is a GUI-subsystem binary, so the `[sono] …` lines do not appear in a console. The UI
+still surfaces engine errors in the player bar.
 
-Note: the release build is a GUI-subsystem binary, so the `[sono] …` log lines from the engine do not
-appear in a console. The UI still surfaces engine errors in the player bar, so the installed build
-remains diagnosable — but if you need log-level detail, use 3a.
-
-## 4. Launch
+### B4. Launch
 
 ```powershell
-# the built binary, directly
 Start-Process .\src-tauri\target\release\sono.exe
-
-# or the installer (installs per user, adds a Start menu entry named SONO)
 Start-Process .\src-tauri\target\release\bundle\nsis\SONO_0.1.0_x64-setup.exe
 ```
 
-Run steps 1–20 below against the **installed** build (that is what users get). Repeat the audio smoke
-test in `npm run desktop:dev` if you need the log line.
+## 3. Run the checks on the installed build
 
-## 5. Test material
+Run section 5 (smoke test) and then section 6 (full checklist) against the **installed** build,
+because that is what users get. If an error appears that you cannot explain from the player bar,
+repeat the audio smoke test with `npm run desktop:dev` (Path B), where the engine prints its
+diagnostics that section 7 explains.
+
+## 4. Test material
 
 You need a folder with at least three playable files: one MP3, one FLAC, one WAV. Your own music is
 ideal. Optionally add one `.opus` file for step 15.
@@ -165,18 +226,18 @@ $w.Flush()
 If that snippet misbehaves, skip it and use your own WAV — the snippet is convenience, not part of the
 verification.
 
-## 6. Smoke test: does sound come out (5 minutes)
+## 5. Smoke test: does sound come out (5 minutes)
 
 Do these first. If any of them fails, the rest of the checklist is not worth running.
 
-1. Launch SONO. Add the folder from step 5 and let the import finish.
+1. Launch SONO. Add the folder from section 4 and let the import finish.
 2. Click the first track.
 3. The player bar should show the title, artist, duration, and advancing position, and you should hear
    audio.
 4. Press `Space`. Audio pauses. Press `Space` again. Audio resumes at the same position.
 5. Drag the seek bar roughly to the middle and release. Audio continues from there.
 
-## 7. Full checklist
+## 6. Full checklist
 
 | # | Step | Expected |
 | --- | --- | --- |
@@ -201,7 +262,7 @@ Do these first. If any of them fails, the rest of the checklist is not worth run
 | 19 | Close the window | The process exits; SONO disappears from the volume mixer (Settings → System → Sound → Volume mixer) |
 | 20 | Start SONO again | Opens cleanly. The library is still there; the queue is empty, which is expected |
 
-## 8. Reading the diagnostics
+## 7. Reading the diagnostics
 
 | What you see | Meaning |
 | --- | --- |
@@ -214,7 +275,7 @@ Do these first. If any of them fails, the rest of the checklist is not worth run
 | Player bar: "… could not be decoded: …" | The decoder rejected the file (corrupt or truncated) |
 | Player bar: "Playback needs the SONO desktop app…" | The UI is running in a browser, not in the Tauri window |
 
-## 9. Known limitations in this build (not bugs)
+## 8. Known limitations in this build (not bugs)
 
 - There is a short gap between tracks; gapless playback is not implemented.
 - No shuffle, no repeat, no crossfade, no equaliser.
@@ -222,12 +283,12 @@ Do these first. If any of them fails, the rest of the checklist is not worth run
 - The Windows media overlay and hardware media keys do not control SONO yet (no Media Session/SMTC).
 - Opus, Speex, APE, WavPack, Musepack, and raw ADTS `.aac` are catalogued but not playable.
 
-## 10. Result table
+## 9. Result table
 
 | Date | Windows version | Build result | Steps passed | Failures | Tester |
 | --- | --- | --- | --- | --- | --- |
 | — | — | Not run | — | — | — |
 
 When you report a failure, include: the step number, what you saw, whether it reproduces, the file
-format, whether it was the installed build or `desktop:dev`, and any message from the player bar or the
-dev terminal.
+format, whether it was the installed build or `desktop:dev`, and any message from the player bar, the
+dev terminal, or the GitHub Actions log.
