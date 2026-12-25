@@ -10,15 +10,30 @@ use std::time::Duration;
 
 use super::output::AudioOutput;
 use super::queue::Queue;
+use super::volume::{SystemVolume, VolumeError, VolumeFactory};
 use super::{
     codes, PlaybackError, PlaybackFailure, PlaybackRequest, PlaybackSnapshot, PlaybackStatus,
+    VolumeSource,
 };
 
 /// Pressing Previous this far into a track restarts it instead of going back.
 /// Below the threshold the user almost certainly meant "the previous track".
 pub const PREVIOUS_RESTART_THRESHOLD: Duration = Duration::from_secs(3);
 
+/// A system volume change smaller than this is rounding noise from Core Audio,
+/// not something the user did, so it must not repaint the slider.
+const VOLUME_EPSILON: f32 = 0.005;
+
+/// How many idle ticks (250 ms each) to wait before looking for a system volume
+/// control that was missing at start, so a device that appears later is found
+/// without asking COM four times a second.
+pub const VOLUME_PROBE_TICKS: u32 = 8;
+
 type OutputFactory = Box<dyn FnMut() -> Result<Box<dyn AudioOutput>, PlaybackError> + Send>;
+
+fn volume_failure(error: VolumeError) -> PlaybackError {
+    PlaybackError::new(codes::AUDIO_DEVICE_UNAVAILABLE, error.to_string())
+}
 
 /// Called with every new snapshot, including the transient `loading` state, so a
 /// slow file shows progress instead of a frozen player.
@@ -36,23 +51,36 @@ pub struct PlaybackSession {
     error: Option<PlaybackError>,
     revision: u64,
     observer: Option<StateObserver>,
+    /// Present when the platform exposes a master volume control.
+    port: Option<Box<dyn SystemVolume>>,
+    volume_factory: Option<VolumeFactory>,
+    probe_ticks: u32,
 }
 
 impl PlaybackSession {
-    pub fn new(factory: OutputFactory, volume: f32) -> Self {
-        Self {
+    /// `volume_factory` builds the platform master volume control. When it yields
+    /// one, its level and mute state are adopted here and SONO drives Windows
+    /// instead of applying its own gain. Adopting only ever reads: starting the
+    /// application must never change the volume of the machine.
+    pub fn new(factory: OutputFactory, volume_factory: Option<VolumeFactory>) -> Self {
+        let mut session = Self {
             output: None,
             factory,
             queue: Queue::new(),
             status: PlaybackStatus::Idle,
             position: Duration::ZERO,
             duration: None,
-            volume: volume.clamp(0.0, 1.0),
+            volume: 1.0,
             muted: false,
             error: None,
             revision: 0,
             observer: None,
-        }
+            port: None,
+            volume_factory,
+            probe_ticks: 0,
+        };
+        session.adopt_system_volume();
+        session
     }
 
     pub fn set_observer(&mut self, observer: StateObserver) {
@@ -70,6 +98,7 @@ impl PlaybackSession {
             duration_ms: self.duration.map(|value| value.as_millis() as i64),
             volume: self.volume,
             muted: self.muted,
+            volume_source: self.volume_source(),
             queue: self
                 .queue
                 .items()
@@ -208,21 +237,26 @@ impl PlaybackSession {
                         "Volume must be a number between 0 and 1.",
                     ));
                 }
-                self.volume = volume.clamp(0.0, 1.0);
-                let effective = self.effective_volume();
-                if let Some(output) = self.output.as_mut() {
-                    output.set_volume(effective);
+                let volume = volume.clamp(0.0, 1.0);
+                if let Some(port) = self.port.as_mut() {
+                    // The endpoint refused the change, so the machine did not move
+                    // and claiming otherwise would desynchronise the slider.
+                    port.set_volume(volume).map_err(volume_failure)?;
                 }
-                self.bump();
+                self.volume = volume;
+                self.apply_output_volume();
+                // A drag sends many of these. The caller gets the new state in the
+                // reply, so there is no reason to broadcast a snapshot per step.
+                self.bump_quiet();
                 Ok(self.snapshot())
             }
             PlaybackRequest::SetMuted { muted } => {
-                self.muted = muted;
-                let effective = self.effective_volume();
-                if let Some(output) = self.output.as_mut() {
-                    output.set_volume(effective);
+                if let Some(port) = self.port.as_mut() {
+                    port.set_muted(muted).map_err(volume_failure)?;
                 }
-                self.bump();
+                self.muted = muted;
+                self.apply_output_volume();
+                self.bump_quiet();
                 Ok(self.snapshot())
             }
             PlaybackRequest::Shutdown => {
@@ -236,10 +270,17 @@ impl PlaybackSession {
         }
     }
 
-    /// Samples the output. Returns a snapshot only when something changed, so a
-    /// paused or idle engine emits nothing and stays quiet on the CPU.
+    /// Samples the output and the system volume. Returns a snapshot only when
+    /// something changed, so a paused or idle engine emits nothing and stays quiet
+    /// on the CPU.
     pub fn tick(&mut self) -> Option<PlaybackSnapshot> {
-        self.output.as_ref()?;
+        // Runs before the output check: the master volume changes even while SONO
+        // is idle, and the user expects the slider to follow the machine.
+        let volume_event = self.poll_system_volume();
+
+        if self.output.is_none() {
+            return volume_event;
+        }
 
         if let Some(message) = self
             .output
@@ -256,7 +297,7 @@ impl PlaybackSession {
         }
 
         if self.status != PlaybackStatus::Playing {
-            return None;
+            return volume_event;
         }
 
         let finished = self
@@ -279,7 +320,7 @@ impl PlaybackSession {
         let position = self.clamp_position(position);
 
         if position == self.position {
-            return None;
+            return volume_event;
         }
 
         self.position = position;
@@ -294,12 +335,105 @@ impl PlaybackSession {
         )
     }
 
-    fn effective_volume(&self) -> f32 {
-        if self.muted {
-            0.0
+    fn volume_source(&self) -> VolumeSource {
+        if self.port.is_some() {
+            VolumeSource::System
         } else {
-            self.volume
+            VolumeSource::Internal
         }
+    }
+
+    /// The gain SONO applies to its own sink. In system mode the endpoint is the
+    /// only gain stage, so the sink stays at unity and 50 % means 50 %.
+    fn effective_volume(&self) -> f32 {
+        match self.volume_source() {
+            VolumeSource::System => 1.0,
+            VolumeSource::Internal => {
+                if self.muted {
+                    0.0
+                } else {
+                    self.volume
+                }
+            }
+        }
+    }
+
+    fn apply_output_volume(&mut self) {
+        let effective = self.effective_volume();
+        if let Some(output) = self.output.as_mut() {
+            output.set_volume(effective);
+        }
+    }
+
+    /// Adopts the system level and mute state. Reads only: SONO never writes a
+    /// volume the user did not choose.
+    fn adopt_system_volume(&mut self) {
+        let Some(factory) = self.volume_factory.as_mut() else {
+            return;
+        };
+        let Some(mut port) = factory() else {
+            return;
+        };
+        let (volume, muted) = (port.volume(), port.muted());
+        if let (Ok(volume), Ok(muted)) = (volume, muted) {
+            self.volume = volume.clamp(0.0, 1.0);
+            self.muted = muted;
+            self.port = Some(port);
+            self.apply_output_volume();
+            if let Some(port) = self.port.as_ref() {
+                // One line in the log, once, so a support report says which
+                // control SONO took over and which it fell back to.
+                eprintln!("[sono] system volume adopted from {}", port.describe());
+            }
+        }
+    }
+
+    /// Mirrors an external change (the Windows flyout, the media keys, another
+    /// application) into the snapshot, and falls back to SONO's own gain if the
+    /// endpoint disappears.
+    fn poll_system_volume(&mut self) -> Option<PlaybackSnapshot> {
+        // No factory means the platform never offers one: internal gain only.
+        self.volume_factory.as_ref()?;
+
+        if self.port.is_none() {
+            self.probe_ticks = self.probe_ticks.saturating_add(1);
+            if self.probe_ticks < VOLUME_PROBE_TICKS {
+                return None;
+            }
+            self.probe_ticks = 0;
+            self.adopt_system_volume();
+            if self.port.is_some() {
+                // The source changed from internal back to system.
+                self.bump();
+                return Some(self.snapshot());
+            }
+            return None;
+        }
+
+        let reading = self.port.as_mut().map(|port| (port.volume(), port.muted()));
+
+        let (volume, muted) = match reading {
+            Some((Ok(volume), Ok(muted))) => (volume.clamp(0.0, 1.0), muted),
+            _ => {
+                // Device unplugged, audio service stopped, endpoint gone. Keep the
+                // level the user chose and go back to SONO's own gain so playback
+                // keeps working instead of failing silently.
+                self.port = None;
+                self.apply_output_volume();
+                self.bump();
+                return Some(self.snapshot());
+            }
+        };
+
+        if (volume - self.volume).abs() <= VOLUME_EPSILON && muted == self.muted {
+            return None;
+        }
+
+        self.volume = volume;
+        self.muted = muted;
+        self.apply_output_volume();
+        self.bump();
+        Some(self.snapshot())
     }
 
     fn clamp_position(&self, position: Duration) -> Duration {
@@ -400,6 +534,11 @@ impl PlaybackSession {
         self.output
             .as_mut()
             .ok_or_else(PlaybackError::nothing_playing)
+    }
+
+    /// Bumps the revision without emitting: the command reply carries the state.
+    fn bump_quiet(&mut self) {
+        self.revision = self.revision.saturating_add(1);
     }
 
     fn bump(&mut self) {

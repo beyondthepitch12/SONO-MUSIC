@@ -171,6 +171,12 @@ next track, unknown duration. A control is never disabled merely because a comma
 symbol mid-click. Repeated commands are dropped by the playback store instead, and the bar says
 `Working…` while a request runs.
 
+### Volume and mute reach
+
+The player bar's volume slider and mute button drive the **Windows master volume and mute**, so they change the level of every application on the machine, and the Windows flyout moves SONO's slider in return. The tooltip spells this out (`volumeLabel` / `muteLabel` in `src/playback/controls.ts`). When Core Audio is unavailable SONO falls back to its own gain, the tooltip drops the system claim, and the rest of the bar behaves identically.
+
+The slider sends continuously while the pointer is down: the thumb follows a local draft, the sends are coalesced to one command in flight and always carry the newest value.
+
 ### Player bar (`.sono-player`)
 
 Fixed 92px bar: now-playing block on the left, transport plus timeline in the centre, volume and panel

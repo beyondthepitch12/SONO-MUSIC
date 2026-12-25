@@ -8,11 +8,12 @@
 
 import { SonoError } from '@/core/errors';
 import { asTrackId } from '@/core/ids';
-import type { PlaybackState, PlaybackStatus, QueueEntry } from '@/playback';
+import type { PlaybackState, PlaybackStatus, QueueEntry, VolumeSource } from '@/playback';
 
 type Payload = Record<string, unknown>;
 
 const STATUSES: readonly PlaybackStatus[] = ['idle', 'loading', 'playing', 'paused', 'ended', 'error'];
+const VOLUME_SOURCES: readonly VolumeSource[] = ['system', 'internal'];
 
 function invalid(label: string, detail: string): never {
   throw new SonoError('platform-unavailable', `The SONO backend returned an invalid ${label}: ${detail}`);
@@ -58,6 +59,14 @@ function asBoolean(record: Payload, key: string, label: string): boolean {
     invalid(label, `"${key}" must be a boolean`);
   }
   return value;
+}
+
+function parseVolumeSource(value: unknown): VolumeSource {
+  const source = VOLUME_SOURCES.find((known) => known === value);
+  if (source === undefined) {
+    invalid('playback state', `unknown volume source "${String(value)}"`);
+  }
+  return source;
 }
 
 function parseStatus(value: unknown): PlaybackStatus {
@@ -126,6 +135,7 @@ export function parsePlaybackState(payload: unknown): PlaybackState {
     durationMs: duration === null ? null : asNumber(record, 'durationMs', 'playback state'),
     volume: asNumber(record, 'volume', 'playback state'),
     muted: asBoolean(record, 'muted', 'playback state'),
+    volumeSource: parseVolumeSource(record['volumeSource']),
     queue,
     queueIndex: parseQueueIndex(record['queueIndex'], queue.length),
     error: parseFailure(record['error']),

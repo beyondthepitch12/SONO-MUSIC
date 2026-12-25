@@ -48,6 +48,25 @@ Changed
   honour yet.
 - CI installs `libasound2-dev` and runs `cargo clippy --all-targets -- -D warnings`.
 
+Added
+
+- **Windows master volume.** SONO's volume slider and mute button now drive
+  `IAudioEndpointVolume` on the default render endpoint: the same control as the Windows flyout and the
+  media keys, so the two stay in step in both directions. The level and mute state are adopted at start
+  and never written, an external change is mirrored within a tick, and the sink stays at unity so the
+  level is not applied twice. Because the endpoint is a multiplier for every application on the device,
+  **the volume and mute controls in SONO affect the whole PC in system mode**; the tooltip says so, and
+  `docs/ARCHITECTURE.md` explains the rule.
+- **Volume fallback.** If Core Audio cannot be opened, or the endpoint disappears mid-session, SONO falls
+  back to its own gain at the level already chosen and reports `volumeSource: "internal"`. It keeps
+  probing, so a device that comes back is adopted without a restart.
+- **Continuous volume dragging.** The slider sends while the pointer is down through a coalescing sender:
+  one command in flight, always the newest value, a 60 ms floor between sends, and a release that only
+  flushes what the drag already sent. The reply carries the ack, so a drag no longer broadcasts a snapshot
+  per step.
+- `PlaybackState.volumeSource` (`"system" | "internal"`) crosses the IPC boundary so the UI can say what
+  the control actually moves.
+
 Fixed during the second Windows validation
 
 - The volume slider did not behave like a volume control. Three causes, all in the bar:

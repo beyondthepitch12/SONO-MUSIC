@@ -104,3 +104,40 @@ describe('track table cells', () => {
     }
   });
 });
+
+/**
+ * Player bar wiring.
+ *
+ * A rule can be right in the module that owns it and still be unused: the volume
+ * control spent a release claiming to be available without a track while the
+ * markup still disabled it until one was selected. These assertions read the
+ * component source so the wiring itself is checked, not just the rule.
+ */
+describe('player bar wiring', () => {
+  const bar = sources['./layout/PlayerBar.tsx'] ?? '';
+
+  it('finds the player bar source', () => {
+    expect(bar).toContain('sono-player__volume');
+  });
+
+  it('does not disable the volume control until a track is selected', () => {
+    expect(bar).not.toContain('disabled={!hasTrack');
+    expect(bar).toContain('disabled={!availability.volume}');
+  });
+
+  it('sends volume while the pointer is still down', () => {
+    expect(bar).toContain('onChange={(event) => dragVolume(');
+    expect(bar).toContain('volumeSender.push(');
+    // Releasing only flushes what the drag already sent.
+    expect(bar).toContain('await volumeSender.flush()');
+  });
+
+  it('never disables a control because a command is in flight', () => {
+    expect(bar).not.toMatch(/disabled=\{[^}]*pending/);
+  });
+
+  it('says when the volume controls the whole machine', () => {
+    expect(bar).toContain('volumeLabel(playback.volumeSource)');
+    expect(bar).toContain('muteLabel(playback.volumeSource)');
+  });
+});

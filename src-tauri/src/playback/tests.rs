@@ -9,14 +9,20 @@
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
 use rodio::{Decoder, Source};
 
 use super::output::fake::FakeOutput;
 use super::output::{is_playable_path, AudioOutput};
-use super::session::{test_tracks, PlaybackSession, PREVIOUS_RESTART_THRESHOLD};
-use super::{codes, PlaybackError, PlaybackRequest, PlaybackSnapshot, PlaybackStatus};
+use super::session::{
+    test_tracks, PlaybackSession, PREVIOUS_RESTART_THRESHOLD, VOLUME_PROBE_TICKS,
+};
+use super::volume::{SystemVolume, VolumeError, VolumeFactory};
+use super::{
+    codes, PlaybackError, PlaybackRequest, PlaybackSnapshot, PlaybackStatus, VolumeSource,
+};
 
 fn session() -> (PlaybackSession, FakeOutput) {
     let fake = FakeOutput::new();
@@ -29,7 +35,147 @@ fn session() -> (PlaybackSession, FakeOutput) {
         Ok(Box::new(for_factory.clone()))
     });
 
-    (PlaybackSession::new(factory, 1.0), fake)
+    (PlaybackSession::new(factory, None), fake)
+}
+
+/// Shared state for the fake system volume control.
+#[derive(Default)]
+struct FakeVolumeState {
+    volume: f32,
+    muted: bool,
+    present: bool,
+    failing: bool,
+    writes: Vec<f32>,
+    mute_writes: Vec<bool>,
+}
+
+#[derive(Clone, Default)]
+struct FakeVolume {
+    state: Arc<Mutex<FakeVolumeState>>,
+}
+
+impl std::fmt::Debug for FakeVolume {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str("FakeVolume")
+    }
+}
+
+impl FakeVolume {
+    fn new(volume: f32, muted: bool) -> Self {
+        let fake = Self::default();
+        {
+            let mut state = fake.state();
+            state.volume = volume;
+            state.muted = muted;
+            state.present = true;
+        }
+        fake
+    }
+
+    fn state(&self) -> MutexGuard<'_, FakeVolumeState> {
+        self.state.lock().expect("fake volume lock")
+    }
+
+    /// The user moved the Windows flyout, or another application did.
+    fn external(&self, volume: f32, muted: bool) {
+        let mut state = self.state();
+        state.volume = volume;
+        state.muted = muted;
+    }
+
+    /// The device went away: every call now fails until it comes back.
+    fn detach(&self) {
+        self.state().failing = true;
+    }
+
+    fn reveal(&self) {
+        self.state().present = true;
+    }
+
+    fn writes(&self) -> Vec<f32> {
+        self.state().writes.clone()
+    }
+
+    fn mute_writes(&self) -> Vec<bool> {
+        self.state().mute_writes.clone()
+    }
+}
+
+impl SystemVolume for FakeVolume {
+    fn volume(&mut self) -> Result<f32, VolumeError> {
+        let state = self.state();
+        if state.failing {
+            return Err(VolumeError::new("the endpoint is gone"));
+        }
+        Ok(state.volume)
+    }
+
+    fn set_volume(&mut self, volume: f32) -> Result<(), VolumeError> {
+        let mut state = self.state();
+        if state.failing {
+            return Err(VolumeError::new("the endpoint is gone"));
+        }
+        state.volume = volume;
+        state.writes.push(volume);
+        Ok(())
+    }
+
+    fn muted(&mut self) -> Result<bool, VolumeError> {
+        let state = self.state();
+        if state.failing {
+            return Err(VolumeError::new("the endpoint is gone"));
+        }
+        Ok(state.muted)
+    }
+
+    fn set_muted(&mut self, muted: bool) -> Result<(), VolumeError> {
+        let mut state = self.state();
+        if state.failing {
+            return Err(VolumeError::new("the endpoint is gone"));
+        }
+        state.muted = muted;
+        state.mute_writes.push(muted);
+        Ok(())
+    }
+
+    fn describe(&self) -> String {
+        "fake endpoint".to_string()
+    }
+}
+
+/// A session that drives the fake system control, plus both fakes.
+fn system_session(volume: f32, muted: bool) -> (PlaybackSession, FakeOutput, FakeVolume) {
+    system_session_with(volume, muted, true)
+}
+
+/// `present: false` models a machine where Core Audio has no endpoint yet.
+fn system_session_with(
+    volume: f32,
+    muted: bool,
+    present: bool,
+) -> (PlaybackSession, FakeOutput, FakeVolume) {
+    let output = FakeOutput::new();
+    let for_output = output.clone();
+    let output_factory = Box::new(move || -> Result<Box<dyn AudioOutput>, PlaybackError> {
+        Ok(Box::new(for_output.clone()))
+    });
+
+    let control = FakeVolume::new(volume, muted);
+    control.state().present = present;
+    let for_control = control.clone();
+    let volume_factory: VolumeFactory = Box::new(move || {
+        if for_control.state().present {
+            Some(Box::new(for_control.clone()) as Box<dyn SystemVolume>)
+        } else {
+            None
+        }
+    });
+
+    (
+        PlaybackSession::new(output_factory, Some(volume_factory)),
+        output,
+        control,
+    )
 }
 
 fn play(session: &mut PlaybackSession, tracks: usize, start_index: usize) -> PlaybackSnapshot {
@@ -386,6 +532,164 @@ fn a_reopened_device_keeps_the_volume_the_user_chose() {
         "a fresh output starts at the chosen volume"
     );
     assert!(fake.state().playing);
+}
+
+#[test]
+fn starting_with_a_system_control_adopts_it_and_never_writes() {
+    let (session, output, control) = system_session(0.3, true);
+    let snapshot = session.snapshot();
+
+    assert_eq!(snapshot.volume_source, VolumeSource::System);
+    assert_eq!(snapshot.volume, 0.3, "the Windows level is what SONO shows");
+    assert!(snapshot.muted, "the Windows mute state is adopted too");
+    assert!(
+        control.writes().is_empty(),
+        "starting SONO must not move the volume of the machine"
+    );
+    assert!(control.mute_writes().is_empty());
+    assert_eq!(
+        output.state().volume,
+        1.0,
+        "the sink stays at unity inside a bar"
+    );
+}
+
+#[test]
+fn setting_the_volume_moves_the_system_and_keeps_the_sink_at_unity() {
+    let (mut session, output, control) = system_session(0.5, false);
+    play(&mut session, 1, 0);
+
+    let snapshot = session
+        .request(PlaybackRequest::SetVolume { volume: 0.42 })
+        .expect("set volume");
+
+    assert_eq!(
+        control.state().volume,
+        0.42,
+        "Windows moved with the slider"
+    );
+    assert_eq!(snapshot.volume, 0.42);
+    // Applying 0.42 to the sink as well would make 42 % sound like 17 %.
+    assert_eq!(output.state().volume, 1.0);
+}
+
+#[test]
+fn the_system_volume_is_clamped_before_it_reaches_windows() {
+    let (mut session, _output, control) = system_session(0.5, false);
+
+    let loud = session
+        .request(PlaybackRequest::SetVolume { volume: 4.0 })
+        .expect("set volume");
+    assert_eq!(control.state().volume, 1.0);
+    assert_eq!(loud.volume, 1.0);
+
+    let quiet = session
+        .request(PlaybackRequest::SetVolume { volume: -1.0 })
+        .expect("set volume");
+    assert_eq!(control.state().volume, 0.0);
+    assert_eq!(quiet.volume, 0.0);
+}
+
+#[test]
+fn muting_moves_the_system_endpoint_and_reports_it() {
+    let (mut session, output, control) = system_session(0.6, false);
+    play(&mut session, 1, 0);
+
+    let muted = session
+        .request(PlaybackRequest::SetMuted { muted: true })
+        .expect("mute");
+    assert!(control.state().muted);
+    assert!(muted.muted);
+    assert_eq!(control.mute_writes(), vec![true]);
+    assert_eq!(
+        output.state().volume,
+        1.0,
+        "the endpoint silences the machine; the sink must not silence it twice"
+    );
+
+    let unmuted = session
+        .request(PlaybackRequest::SetMuted { muted: false })
+        .expect("unmute");
+    assert!(!control.state().muted);
+    assert!(!unmuted.muted);
+    assert_eq!(unmuted.volume, 0.6, "the level survived the mute");
+}
+
+#[test]
+fn an_external_change_reaches_the_snapshot_on_the_next_tick() {
+    let (mut session, _output, control) = system_session(0.5, false);
+    play(&mut session, 1, 0);
+
+    // The user moved the Windows flyout, or another application did.
+    control.external(0.75, true);
+    let event = session
+        .tick()
+        .expect("an external change must be published");
+
+    assert_eq!(event.volume, 0.75, "SONO follows the machine");
+    assert!(event.muted);
+    assert!(
+        control.writes().is_empty(),
+        "mirroring a change must not echo it back"
+    );
+}
+
+#[test]
+fn a_change_smaller_than_the_epsilon_does_not_repaint() {
+    let (mut session, _output, control) = system_session(0.5, false);
+    control.external(0.502, false);
+
+    assert!(
+        session.tick().is_none(),
+        "Core Audio rounding is not a user action"
+    );
+}
+
+#[test]
+fn losing_the_endpoint_falls_back_to_sonos_own_gain() {
+    let (mut session, output, control) = system_session(0.4, false);
+    play(&mut session, 1, 0);
+
+    control.detach();
+    let event = session.tick().expect("the fallback must be published");
+    assert_eq!(event.volume_source, VolumeSource::Internal);
+    assert_eq!(
+        output.state().volume,
+        0.4,
+        "the level the user chose now comes from the sink, so loudness holds"
+    );
+
+    let snapshot = session
+        .request(PlaybackRequest::SetVolume { volume: 0.7 })
+        .expect("the fallback still changes the volume");
+    assert_eq!(snapshot.volume, 0.7);
+    assert_eq!(output.state().volume, 0.7);
+}
+
+#[test]
+fn a_system_control_that_appears_later_is_adopted() {
+    let (mut session, _output, control) = system_session_with(0.25, false, false);
+
+    assert_eq!(
+        session.snapshot().volume_source,
+        VolumeSource::Internal,
+        "no control at start means SONO keeps its own gain"
+    );
+
+    // The device showed up; the session looks for one every few ticks.
+    control.reveal();
+    let mut event = None;
+    for _ in 0..VOLUME_PROBE_TICKS {
+        event = session.tick().or(event);
+    }
+    let event = event.expect("adopting the new source must be published");
+
+    assert_eq!(event.volume_source, VolumeSource::System);
+    assert_eq!(event.volume, 0.25);
+    assert!(
+        control.writes().is_empty(),
+        "adopting reads the machine, it does not write to it"
+    );
 }
 
 #[test]
@@ -780,7 +1084,7 @@ fn the_loading_state_is_reported_before_playback_starts() {
     let seen: Arc<Mutex<Vec<PlaybackStatus>>> = Arc::new(Mutex::new(Vec::new()));
     let recorder = Arc::clone(&seen);
 
-    let mut session = PlaybackSession::new(factory, 1.0);
+    let mut session = PlaybackSession::new(factory, None);
     session.set_observer(Box::new(move |snapshot| {
         recorder.lock().expect("status log").push(snapshot.status);
     }));
@@ -836,6 +1140,7 @@ fn playing_snapshot_with_artwork() -> PlaybackSnapshot {
         duration_ms: Some(215_000),
         volume: 1.0,
         muted: false,
+        volume_source: VolumeSource::System,
         queue: vec![entry],
         queue_index: Some(0),
         error: None,

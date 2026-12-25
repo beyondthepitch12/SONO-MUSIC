@@ -21,6 +21,7 @@ function snapshot(revision: number, status: PlaybackState['status'] = 'playing')
     durationMs: 1000,
     volume: 1,
     muted: false,
+    volumeSource: 'system',
     queue: [],
     queueIndex: null,
     error: null,

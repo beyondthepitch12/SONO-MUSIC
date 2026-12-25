@@ -24,6 +24,10 @@ otherwise.
   queue you can add to, reorder by removing, or clear. Position comes from the audio clock, not a
   timer.
 - Control playback from the keyboard: `Space`, `Ctrl + ←/→`, `Ctrl + ↑/↓`, and `Ctrl + M`.
+- Share one volume with Windows: on the desktop build the player bar's slider and mute button are the
+  Windows master volume and mute, so they stay in step with the tray flyout and the media keys — and they
+  therefore change the level of the whole PC. If the system control cannot be opened, SONO falls back to
+  its own gain and says so. See `docs/ARCHITECTURE.md`.
 - Run fully offline; importing, browsing, searching, and playback never touch the network.
 
 ---

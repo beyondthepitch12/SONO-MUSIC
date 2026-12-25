@@ -17,6 +17,7 @@ use tauri::{AppHandle, Emitter};
 
 use super::output::{AudioOutput, RodioOutput};
 use super::session::PlaybackSession;
+use super::volume::platform_factory;
 use super::{codes, PlaybackError, PlaybackRequest, PlaybackSnapshot};
 
 /// Event carrying `PlaybackSnapshot` payloads to the UI.
@@ -124,7 +125,10 @@ impl Drop for PlaybackEngine {
 fn run_worker(app: AppHandle, receiver: Receiver<EngineCommand>) {
     let factory =
         Box::new(|| RodioOutput::open().map(|output| Box::new(output) as Box<dyn AudioOutput>));
-    let mut session = PlaybackSession::new(factory, 1.0);
+    // The platform control is created here, on the thread that owns the audio
+    // device, because COM belongs to a thread. When it cannot be created the
+    // session keeps its own gain and reports `internal` as the volume source.
+    let mut session = PlaybackSession::new(factory, Some(platform_factory()));
 
     // Every state change, including the transient `loading`, reaches the UI as an
     // event. The command reply carries the same snapshot, so a missed event is

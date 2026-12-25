@@ -13,6 +13,13 @@ import type { Result } from '@/core/result';
 
 export type PlaybackStatus = 'idle' | 'loading' | 'playing' | 'paused' | 'ended' | 'error';
 
+/**
+ * Where the volume comes from. `system` means SONO drives the Windows master
+ * volume and mute, so the player bar controls the whole machine; `internal` is the
+ * fallback where SONO applies its own gain because the platform offered no control.
+ */
+export type VolumeSource = 'system' | 'internal';
+
 /** One queue row, as reported by the backend. */
 export interface QueueEntry {
   readonly trackId: TrackId;
@@ -38,6 +45,7 @@ export interface PlaybackState {
   readonly durationMs: number | null;
   readonly volume: number;
   readonly muted: boolean;
+  readonly volumeSource: VolumeSource;
   readonly queue: readonly QueueEntry[];
   readonly queueIndex: number | null;
   readonly error: PlaybackFailure | null;
@@ -51,6 +59,7 @@ export const INITIAL_PLAYBACK_STATE: PlaybackState = {
   durationMs: null,
   volume: 1,
   muted: false,
+  volumeSource: 'internal',
   queue: [],
   queueIndex: null,
   error: null,

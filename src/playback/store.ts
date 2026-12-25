@@ -73,28 +73,39 @@ function start(): void {
  */
 let inFlight: string | null = null;
 
+interface RunOptions {
+  /**
+   * A continuous adjustment, not a request the user waits for. It must not raise
+   * the bar's `Working…` flag: a drag sends these many times a second.
+   */
+  readonly quiet?: boolean;
+}
+
 async function run(
   key: string,
   operation: (service: PlaybackService) => Promise<Result<PlaybackState, SonoError>>,
+  options: RunOptions = {},
 ): Promise<void> {
   if (inFlight === key) {
     return;
   }
   inFlight = key;
-  setView(withPending(view, true));
+  if (!options.quiet) {
+    setView(withPending(view, true));
+  }
   try {
     const result = await operation(desktopPlayback);
-    if (result.ok) {
-      const next = withPending(withActionError(applySnapshot(view, result.value), null), false);
-      setView(next);
-      return;
-    }
-    setView(withPending(withActionError(view, result.error), false));
+    const next = result.ok
+      ? withActionError(applySnapshot(view, result.value), null)
+      : withActionError(view, result.error);
+    setView(options.quiet ? next : withPending(next, false));
   } finally {
     inFlight = null;
     // A service that rejects instead of returning an error must not leave the
     // bar saying "Working…" forever.
-    setView(withPending(view, false));
+    if (!options.quiet) {
+      setView(withPending(view, false));
+    }
   }
 }
 
@@ -116,7 +127,7 @@ export const playbackActions = {
   seek: (positionMs: number): Promise<void> =>
     run(`seek:${positionMs}`, (service) => service.seek(positionMs)),
   setVolume: (volume: number): Promise<void> =>
-    run(`volume:${volume}`, (service) => service.setVolume(volume)),
+    run(`volume:${volume}`, (service) => service.setVolume(volume), { quiet: true }),
   setMuted: (muted: boolean): Promise<void> =>
     run(`mute:${muted}`, (service) => service.setMuted(muted)),
   /** Pause when playing, resume otherwise. The backend decides, not the UI. */

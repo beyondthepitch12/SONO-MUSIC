@@ -18,12 +18,13 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 pub mod engine;
 pub mod output;
 pub mod queue;
 pub mod session;
+pub mod volume;
 
 #[cfg(test)]
 mod tests;
@@ -202,6 +203,18 @@ impl From<&PlaybackError> for PlaybackFailure {
     }
 }
 
+/// Where the volume the UI shows comes from.
+///
+/// `System` means SONO drives the Windows master volume and mute, so the controls
+/// affect every application on the machine. `Internal` is the fallback: SONO
+/// applies its own gain because the platform offered no system control.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum VolumeSource {
+    System,
+    Internal,
+}
+
 /// The complete playback state. Every event and every command reply carries one
 /// of these with a strictly increasing `revision`, so the UI can drop anything
 /// that arrives late instead of letting it overwrite a newer track.
@@ -215,6 +228,7 @@ pub struct PlaybackSnapshot {
     pub duration_ms: Option<i64>,
     pub volume: f32,
     pub muted: bool,
+    pub volume_source: VolumeSource,
     pub queue: Vec<QueueEntry>,
     pub queue_index: Option<usize>,
     pub error: Option<PlaybackFailure>,
@@ -230,6 +244,7 @@ impl PlaybackSnapshot {
             duration_ms: None,
             volume,
             muted: false,
+            volume_source: VolumeSource::Internal,
             queue: Vec::new(),
             queue_index: None,
             error: None,

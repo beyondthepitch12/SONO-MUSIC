@@ -109,7 +109,7 @@ Current command surface:
 | `playback_next` / `playback_previous` | — | Transport navigation (see the queue rules below) |
 | `playback_pause` / `playback_resume` / `playback_stop` | — | Transport control |
 | `playback_seek` | `positionMs: number` | Seek inside the current track, clamped to its duration |
-| `playback_set_volume` / `playback_set_muted` | `volume: number` / `muted: boolean` | Output level, clamped to 0–1 |
+| `playback_set_volume` / `playback_set_muted` | `volume: number` / `muted: boolean` | Level and mute, clamped to 0–1. In system mode this is the Windows master volume and mute, so it affects the whole PC |
 | `playback_supported_formats` | — | Extensions the audio engine can decode |
 
 Import and rescan run on a blocking worker with its own SQLite connection, so the UI keeps reading a WAL
@@ -148,7 +148,30 @@ progress during discovery: a cancel request stops the walk on the next entry ins
 tree first. A cancelled run reports the unique files found before the stop as `discovered`, whether the
 cancel landed mid-walk or between two roots, and writes nothing.
 
-### Playback engine
+### Volume
+
+Two modes, decided at start by whether a platform control can be opened:
+
+| Mode | Gain stage | Snapshot `volumeSource` | Reach |
+| --- | --- | --- | --- |
+| `system` (Windows with Core Audio) | `IAudioEndpointVolume` on the default render endpoint | `"system"` | Every application on the machine |
+| `internal` | `rodio::Player::set_volume` on SONO's own sink | `"internal"` | SONO only |
+
+**In system mode the player bar's volume slider and mute button are the Windows master volume and mute, so they change the level of the whole PC.** This is deliberate: it is what makes the slider, the Windows flyout, and the media keys stay in step. In the fallback mode they affect SONO alone, and the tooltip says so.
+
+Rules that follow from having exactly one gain stage:
+
+- **Never two gain stages.** In system mode the sink stays at `1.0` and the endpoint carries the level. Applying both would make 50 % sound like 25 %.
+- **Adopt, never write, at start.** The worker reads the endpoint level and mute state once and adopts them. Starting SONO cannot change the volume of the machine, and a missing endpoint leaves the previous level untouched.
+- **External changes come in.** The worker samples the endpoint every tick (250 ms) and emits `sono://playback-state` when the level moved by more than 0.005 or the mute state flipped, so the flyout, the media keys, or another application move SONO's slider.
+- **Commands ack through the reply.** A `SetVolume` bumps the revision but does not broadcast, because a drag sends up to ~16 of them a second and each broadcast carries the full queue.
+- **Degrade, do not fail.** If the endpoint cannot be opened, or disappears mid-session (device unplugged, audio service stopped), the session falls back to its own gain at the level the user chose and reports `internal`. It probes again every 8 ticks, so a device that comes back is adopted.
+
+The port is `src-tauri/src/playback/volume`: a `SystemVolume` trait, the Windows implementation, and a factory that yields nothing on platforms without one. The state machine only sees the trait, so the rule set above is tested on Linux against a fake endpoint, and Android can implement the trait later.
+
+COM is per thread. The audio worker creates the control itself, initialising an apartment-threaded apartment the same way cpal does before it opens the device; the Tauri command threads never touch Core Audio.
+
+## Playback engine
 
 The audio engine lives entirely in the Rust core (`src-tauri/src/playback/`). The frontend never
 creates an audio element, never runs a position timer, and never assumes a track started: it renders
@@ -161,6 +184,7 @@ creates an audio element, never runs a position timer, and never assumes a track
 | Output device | `cpal` | 0.18.2 (through rodio) | Apache-2.0 | The de-facto Rust audio I/O crate; WASAPI on Windows, ALSA/PipeWire on Linux |
 | Decoding | `symphonia` | 0.5.5 (through rodio) | MPL-2.0 | Pure-Rust demuxers and decoders, no C toolchain, supports seeking |
 | Device + decoder glue | `rodio` | 0.23.0 | MIT OR Apache-2.0 | One dependency for stream lifetime, a player with pause/seek/position/volume, and decoder setup |
+| Windows master volume | `windows` | 0.62.2 | MIT OR Apache-2.0 | Core Audio `IAudioEndpointVolume` on the default render endpoint; the same crate version cpal already pulls in |
 
 Alternatives considered:
 

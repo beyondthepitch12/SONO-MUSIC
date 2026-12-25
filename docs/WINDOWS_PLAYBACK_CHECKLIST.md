@@ -248,7 +248,11 @@ Do these first. If any of them fails, the rest of the checklist is not worth run
 | 5 | Drag the seek bar to the middle and release | Audio continues from the new position; the elapsed label agrees |
 | 6 | Click Next, then Previous within 3 seconds | Next plays the following track; Previous returns to the earlier one |
 | 7 | Let a track play past 3 seconds, then press Previous | The same track restarts from 0:00 and keeps playing |
-| 8 | Drag the volume slider, then press Mute, then Unmute | Level follows the slider; mute silences; unmute restores the level you set |
+| 8 | Drag the volume slider and watch the Windows volume flyout (click the speaker in the tray) | The Windows level moves with the slider **while the pointer is still down**, and the slider stays under the pointer without jumping back |
+| 8a | Open Settings → System → Sound and move the Windows master volume with the mouse wheel over the tray icon | SONO's slider follows within about a quarter of a second, and SONO does not write the value back |
+| 8b | Note the Windows level, then quit and reopen SONO | The slider shows the Windows level; the machine's volume does not change when SONO starts |
+| 8c | Press Mute in SONO, then check the tray icon | Windows shows muted and every application is silent; Unmute restores the same level |
+| 8d | While muted, drag the volume slider | SONO unmutes and plays at the level dragged to |
 | 9 | Hover a track row, click "Add to queue" | The entry appears in the panel queue; playback is not interrupted |
 | 10 | Click a different queue entry | That entry starts playing and is highlighted |
 | 11 | Remove the playing entry from the queue | Playback stops, the player shows nothing playing, and no other track starts |

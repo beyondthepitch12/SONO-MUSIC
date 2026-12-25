@@ -1,8 +1,15 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 
 import { formatDuration } from '@/core/time';
 import { hasNext, hasPrevious } from '@/playback';
-import { controlAvailability, displayedVolume, needsUnmute } from '@/playback/controls';
+import { createCoalescingSender } from '@/playback/coalescingSender';
+import {
+  controlAvailability,
+  displayedVolume,
+  muteLabel,
+  needsUnmute,
+  volumeLabel,
+} from '@/playback/controls';
 import { playbackActions, usePlayback } from '@/playback/store';
 import { Artwork } from '@/ui/components/Artwork';
 import { Icon } from '@/ui/components/Icon';
@@ -36,11 +43,19 @@ function subtitleFor(track: { artistName: string | null; albumTitle: string | nu
  * Controls are disabled only when the backend cannot act (no track, no engine),
  * never while a command is in flight: a disabled button takes the pointer away
  * from the user mid-click and turns the cursor into "not allowed".
+ *
+ * The volume slider sends while the pointer is still down. A drag produces a value
+ * per pointer move, so the sends go through a coalescing sender that keeps one
+ * command in flight and always sends the newest value.
  */
 export function PlayerBar({ isPanelOpen, onTogglePanel }: PlayerBarProps) {
   const { playback, actionError, pending, unavailable } = usePlayback();
   const [seekDraft, setSeekDraft] = useState<number | null>(null);
   const [volumeDraft, setVolumeDraft] = useState<number | null>(null);
+  const volumeSender = useMemo(
+    () => createCoalescingSender((level) => playbackActions.setVolume(level)),
+    [],
+  );
 
   const track = playback.track;
   const duration = playback.durationMs;
@@ -73,16 +88,24 @@ export function PlayerBar({ isPanelOpen, onTogglePanel }: PlayerBarProps) {
     clearDraft(draft, setSeekDraft);
   }
 
+  /** Pointer or key release: make sure the backend has the last dragged value. */
   async function commitVolume(): Promise<void> {
     const draft = volumeDraft;
     if (draft === null) {
       return;
     }
-    if (needsUnmute(draft, playback.muted)) {
-      await playbackActions.setMuted(false);
-    }
-    await playbackActions.setVolume(draft);
+    await volumeSender.flush();
     clearDraft(draft, setVolumeDraft);
+  }
+
+  function dragVolume(level: number): void {
+    setVolumeDraft(level);
+    if (needsUnmute(level, playback.muted)) {
+      // The endpoint keeps its level while muted, so the two commands cannot
+      // contradict each other: unmuting after the change plays at that level.
+      void playbackActions.setMuted(false);
+    }
+    volumeSender.push(level);
   }
 
   return (
@@ -167,9 +190,13 @@ export function PlayerBar({ isPanelOpen, onTogglePanel }: PlayerBarProps) {
           aria-label={playback.muted ? 'Unmute' : 'Mute'}
           aria-pressed={playback.muted}
           className="sono-control"
-          disabled={!hasTrack || unavailable}
+          disabled={!availability.volume}
           onClick={() => void playbackActions.setMuted(!playback.muted)}
-          title={playback.muted ? 'Unmute' : 'Mute'}
+          title={
+            playback.muted
+              ? `Unmute (${muteLabel(playback.volumeSource)})`
+              : muteLabel(playback.volumeSource)
+          }
           type="button"
         >
           <Icon name="volume" size={16} />
@@ -178,13 +205,14 @@ export function PlayerBar({ isPanelOpen, onTogglePanel }: PlayerBarProps) {
           aria-label="Volume"
           aria-valuetext={`${Math.round(volume * 100)}%`}
           className="sono-slider sono-player__volume"
-          disabled={!hasTrack || unavailable}
+          disabled={!availability.volume}
           max={1}
           min={0}
-          onChange={(event) => setVolumeDraft(Number(event.target.value))}
-          onKeyUp={commitVolume}
-          onPointerUp={commitVolume}
+          onChange={(event) => dragVolume(Number(event.target.value))}
+          onKeyUp={() => void commitVolume()}
+          onPointerUp={() => void commitVolume()}
           step={0.01}
+          title={volumeLabel(playback.volumeSource)}
           type="range"
           value={volume}
         />

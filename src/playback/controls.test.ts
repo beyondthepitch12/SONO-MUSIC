@@ -2,7 +2,13 @@ import { describe, expect, it } from 'vitest';
 
 import { asTrackId } from '@/core/ids';
 import { INITIAL_PLAYBACK_STATE, type PlaybackState } from '@/playback';
-import { controlAvailability, displayedVolume, needsUnmute } from '@/playback/controls';
+import {
+  controlAvailability,
+  displayedVolume,
+  muteLabel,
+  needsUnmute,
+  volumeLabel,
+} from '@/playback/controls';
 
 const TRACK = {
   trackId: asTrackId('track-1'),
@@ -91,6 +97,18 @@ describe('displayedVolume', () => {
 
   it('accepts a dragged volume of zero', () => {
     expect(displayedVolume(0.4, false, 0)).toBe(0);
+  });
+});
+
+describe('volume labelling', () => {
+  it('says the control moves the whole PC in system mode', () => {
+    expect(volumeLabel('system')).toContain('whole PC');
+    expect(muteLabel('system')).toContain('whole PC');
+  });
+
+  it('does not claim system reach in the fallback mode', () => {
+    expect(volumeLabel('internal')).not.toContain('whole PC');
+    expect(muteLabel('internal')).not.toContain('whole PC');
   });
 });
 

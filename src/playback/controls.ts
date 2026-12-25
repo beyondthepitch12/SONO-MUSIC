@@ -52,6 +52,21 @@ export function displayedVolume(
  * volume, and the audio stays silent, which is indistinguishable from a broken
  * volume control.
  */
+/**
+ * What the volume control actually moves. In system mode the slider and the mute
+ * button drive the Windows master volume, which every application on the machine
+ * shares, so the tooltip has to say so instead of implying a per-app level.
+ */
+export function volumeLabel(source: PlaybackState['volumeSource']): string {
+  return source === 'system'
+    ? 'Windows volume: this changes the whole PC'
+    : 'Volume for this app';
+}
+
+export function muteLabel(source: PlaybackState['volumeSource']): string {
+  return source === 'system' ? 'Mute Windows: this mutes the whole PC' : 'Mute';
+}
+
 export function needsUnmute(volume: number, muted: boolean): boolean {
   return muted && volume > 0;
 }
