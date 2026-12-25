@@ -1,8 +1,9 @@
 # Changelog
 
 What actually shipped, milestone by milestone. Anything listed here was exercised on Linux unless it says
-otherwise. The Windows installer is produced by `.github/workflows/windows-installer.yml`, but Windows audio
-playback is still unverified: see `docs/WINDOWS_PLAYBACK_CHECKLIST.md`. See `docs/DEVELOPMENT.md` for the
+otherwise. The Windows installer is produced by `.github/workflows/windows-installer.yml`. Windows system
+volume is verified on real hardware; the rest of the playback checklist is still unrun: see
+`docs/WINDOWS_PLAYBACK_CHECKLIST.md`. See `docs/DEVELOPMENT.md` for the
 exact commands and results.
 
 ## Milestone 3 — Playback engine (branch `milestone-3-playback`)
@@ -117,7 +118,16 @@ Not delivered in this milestone (tracked in `docs/ROADMAP.md`)
 - Media Session / SMTC integration, so the Windows media overlay and hardware media keys do not
   control SONO.
 - Queue persistence across restarts.
-- Windows build and audio verification.
+- Windows build and audio verification. Partly delivered: CI builds the installer, and checklist steps
+  8–8d passed on a real laptop; every other checklist step is still unrun.
+
+### Verified on Windows hardware
+
+Checklist steps 8, 8a, 8b, 8c, and 8d passed on a real Windows laptop against the CI artifact of
+`ad18b1b` on 2026-12-25: the volume slider moves the Windows endpoint while the pointer is still down, a
+change made in Windows moves SONO's slider, restarting SONO leaves the machine's level alone, SONO's mute
+mutes Windows, and dragging while muted keeps the chosen level for unmute. No other checklist step has
+been run, so WASAPI output, device changes, and process exit remain unverified on hardware.
 
 ## Milestone 2 — Local library and metadata (branch `milestone-2-local-library`)
 

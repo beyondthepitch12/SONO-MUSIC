@@ -130,7 +130,8 @@ cd src-tauri && cargo test
 - [docs/LICENSE_DECISION.md](docs/LICENSE_DECISION.md) — the approved licence decision and its reasoning.
 - [docs/CHANGELOG.md](docs/CHANGELOG.md) — milestone-by-milestone record of what actually shipped.
 - [docs/WINDOWS_PLAYBACK_CHECKLIST.md](docs/WINDOWS_PLAYBACK_CHECKLIST.md) — manual audio verification
-  that must be run on Windows before playback is called verified.
+  on Windows, with a result per step. The five system-volume steps passed on real hardware against
+  `ad18b1b`; the transport, device-change, and process-exit steps are still unrun.
 
 ## Licence
 

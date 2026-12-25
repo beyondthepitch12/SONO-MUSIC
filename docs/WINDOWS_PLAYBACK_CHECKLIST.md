@@ -1,21 +1,25 @@
 # Windows playback checklist
 
-**Status: not run.** Nothing in this file has been executed on Windows yet. Milestones 1–3 were built on
-Linux; the audio engine was verified there without a sound card (decoding and seeking tested through a
-generated WAV, output device not tested). Fill in the result table at the end only with what you
-actually saw.
+**Status: partly run.** The five Windows system-volume steps (8, 8a, 8b, 8c, 8d) passed on a real
+Windows laptop against build `ad18b1b` on 2026-12-25. Every other step in section 6 is still unrun.
+Status is recorded per step in the table in section 6, and section 9 separates what hardware testing
+proved from what CI and the automated tests prove.
 
 What this checklist is for: proving that a Windows machine produces sound from SONO, and that the
 transport controls behave. Automated tests already cover the queue, the state machine, the decoder, and
-every error path — they cannot cover WASAPI, a real speaker, or a real device change.
+every error path — they cannot cover WASAPI, a real speaker, or a real device change. A green CI run is
+not audio verification: it proves the code compiles on Windows and the installer builds, nothing more.
 
 ## 0. What you are testing
 
 | Item | Value |
 | --- | --- |
 | Branch | `milestone-3-playback` |
-| Code under test | `feb43e7659ccee2e637f032a516f2731d131adf1` (the playback implementation) |
-| Later commits | Documentation and CI only. This checklist and the Windows build workflow were added after the code commit, so the branch head is newer than the code commit |
+| Build under test | `ad18b1b` — the CI artifact from the Windows installer run [51738392397](https://github.com/beyondthepitch12/SONO-MUSIC/actions/runs/51738392397) |
+| Steps verified on hardware | 8, 8a, 8b, 8c, 8d (the Windows system-volume group) — see section 6 |
+| Steps not yet run | 1–7 and 9–20 |
+| Earlier playback commit | `feb43e7659ccee2e637f032a516f2731d131adf1` (queue, session, and decoder code); its checklist steps are still unrun |
+| Later commits | Documentation and CI only, so the branch head is newer than the build that was tested |
 | Pull request | <https://github.com/beyondthepitch12/SONO-MUSIC/pull/3> |
 | Version | 0.1.0 |
 
@@ -239,32 +243,35 @@ Do these first. If any of them fails, the rest of the checklist is not worth run
 
 ## 6. Full checklist
 
-| # | Step | Expected |
-| --- | --- | --- |
-| 1 | Add a folder and let the import finish | Tracks appear; durations look correct against the files |
-| 2 | Click a track | Audio starts; title, artwork, and duration appear in the player bar and the now-playing panel |
-| 3 | Watch the timeline for 10 seconds | Advances smoothly and matches the audio; no jumps, no frozen label |
-| 4 | Press Pause, wait 2 s, press Play | Audio stops and resumes at the same position |
-| 5 | Drag the seek bar to the middle and release | Audio continues from the new position; the elapsed label agrees |
-| 6 | Click Next, then Previous within 3 seconds | Next plays the following track; Previous returns to the earlier one |
-| 7 | Let a track play past 3 seconds, then press Previous | The same track restarts from 0:00 and keeps playing |
-| 8 | Drag the volume slider and watch the Windows volume flyout (click the speaker in the tray) | The Windows level moves with the slider **while the pointer is still down**, and the slider stays under the pointer without jumping back |
-| 8a | Open Settings → System → Sound and move the Windows master volume with the mouse wheel over the tray icon | SONO's slider follows within about a quarter of a second, and SONO does not write the value back |
-| 8b | Note the Windows level, then quit and reopen SONO | The slider shows the Windows level; the machine's volume does not change when SONO starts |
-| 8c | Press Mute in SONO, then check the tray icon | Windows shows muted and every application is silent; Unmute restores the same level |
-| 8d | While muted, drag the volume slider | SONO unmutes and plays at the level dragged to |
-| 9 | Hover a track row, click "Add to queue" | The entry appears in the panel queue; playback is not interrupted |
-| 10 | Click a different queue entry | That entry starts playing and is highlighted |
-| 11 | Remove the playing entry from the queue | Playback stops, the player shows nothing playing, and no other track starts |
-| 12 | Click Clear | The queue empties; playback stops |
-| 13 | Let the last track play to its end | Status ends at the track's full duration; nothing auto-plays afterwards |
-| 14 | Delete a file on disk, then use "Rescan library" | That row shows "Missing file"; the row cannot be played |
-| 15 | (Optional) Add an Opus file and try to play it | The player reports that OPUS cannot be decoded; nothing pretends to play |
-| 16 | While playing, change the default output device (Settings → System → Sound), or unplug headphones | Playback stops with a device message; pressing Play starts it again on the new device |
-| 17 | Minimise the window while playing | Audio keeps playing; the timeline is correct when restored |
-| 18 | Lock the screen (Win+L), wait 30 s, unlock | No crash; the player state is consistent with what you hear |
-| 19 | Close the window | The process exits; SONO disappears from the volume mixer (Settings → System → Sound → Volume mixer) |
-| 20 | Start SONO again | Opens cleanly. The library is still there; the queue is empty, which is expected |
+Every row carries its own result. `PASS` means it was seen on the Windows laptop recorded in the result
+table; `not run` means nobody has executed it yet, and no claim is made about it.
+
+| # | Step | Expected | Result |
+| --- | --- | --- | --- |
+| 1 | Add a folder and let the import finish | Tracks appear; durations look correct against the files | not run |
+| 2 | Click a track | Audio starts; title, artwork, and duration appear in the player bar and the now-playing panel | not run |
+| 3 | Watch the timeline for 10 seconds | Advances smoothly and matches the audio; no jumps, no frozen label | not run |
+| 4 | Press Pause, wait 2 s, press Play | Audio stops and resumes at the same position | not run |
+| 5 | Drag the seek bar to the middle and release | Audio continues from the new position; the elapsed label agrees | not run |
+| 6 | Click Next, then Previous within 3 seconds | Next plays the following track; Previous returns to the earlier one | not run |
+| 7 | Let a track play past 3 seconds, then press Previous | The same track restarts from 0:00 and keeps playing | not run |
+| 8 | Drag the volume slider and watch the Windows volume flyout (click the speaker in the tray) | The Windows level moves with the slider **while the pointer is still down**, and the slider stays under the pointer without jumping back | **PASS** |
+| 8a | Open Settings → System → Sound and move the Windows master volume with the mouse wheel over the tray icon | SONO's slider follows within about a quarter of a second, and SONO does not write the value back | **PASS** |
+| 8b | Note the Windows level, then quit and reopen SONO | The slider shows the Windows level; the machine's volume does not change when SONO starts | **PASS** |
+| 8c | Press Mute in SONO, then check the tray icon | Windows shows muted and every application is silent; Unmute restores the same level | **PASS** |
+| 8d | While muted, drag the volume slider | SONO unmutes and plays at the level dragged to | **PASS** |
+| 9 | Hover a track row, click "Add to queue" | The entry appears in the panel queue; playback is not interrupted | not run |
+| 10 | Click a different queue entry | That entry starts playing and is highlighted | not run |
+| 11 | Remove the playing entry from the queue | Playback stops, the player shows nothing playing, and no other track starts | not run |
+| 12 | Click Clear | The queue empties; playback stops | not run |
+| 13 | Let the last track play to its end | Status ends at the track's full duration; nothing auto-plays afterwards | not run |
+| 14 | Delete a file on disk, then use "Rescan library" | That row shows "Missing file"; the row cannot be played | not run |
+| 15 | (Optional) Add an Opus file and try to play it | The player reports that OPUS cannot be decoded; nothing pretends to play | not run |
+| 16 | While playing, change the default output device (Settings → System → Sound), or unplug headphones | Playback stops with a device message; pressing Play starts it again on the new device | not run |
+| 17 | Minimise the window while playing | Audio keeps playing; the timeline is correct when restored | not run |
+| 18 | Lock the screen (Win+L), wait 30 s, unlock | No crash; the player state is consistent with what you hear | not run |
+| 19 | Close the window | The process exits; SONO disappears from the volume mixer (Settings → System → Sound → Volume mixer) | not run |
+| 20 | Start SONO again | Opens cleanly. The library is still there; the queue is empty, which is expected | not run |
 
 ## 7. Reading the diagnostics
 
@@ -287,11 +294,48 @@ Do these first. If any of them fails, the rest of the checklist is not worth run
 - The Windows media overlay and hardware media keys do not control SONO yet (no Media Session/SMTC).
 - Opus, Speex, APE, WavPack, Musepack, and raw ADTS `.aac` are catalogued but not playable.
 
-## 9. Result table
+## 9. What is verified, and how
+
+Three kinds of evidence, kept apart on purpose:
+
+| Layer | What it proves | Where it ran | Result for `ad18b1b` |
+| --- | --- | --- | --- |
+| Automated tests | Queue, session state machine, decoder, seek, and the volume state machine against a fake endpoint — Rust 116 tests, Vitest 129 tests | Linux, local and CI | PASS |
+| Build checks | `cargo fmt`, Clippy with `-D warnings`, typecheck, ESLint, Vite build | Linux CI, run [51738400072](https://github.com/beyondthepitch12/SONO-MUSIC/actions/runs/51738400072) | PASS |
+| Windows compile and packaging | The Core Audio code compiles against `windows 0.62.2`, and the NSIS installer builds | GitHub Windows runner, run [51738392397](https://github.com/beyondthepitch12/SONO-MUSIC/actions/runs/51738392397) | PASS — the log shows `Compiling windows v0.62.2`, and the artifact's `BUILD-INFO.txt` names `ad18b1b` |
+| **Hardware verification** | A real WASAPI endpoint moves with the slider, mirrors external changes, survives a restart, and mutes | Your Windows laptop | **PASS for steps 8, 8a, 8b, 8c, 8d. No other step has been run** |
+
+What each layer cannot tell you:
+
+- The automated volume tests drive a fake endpoint. They prove the rules — one gain stage, adopt without
+  writing, mirror external changes, fall back when the endpoint disappears — not that Core Audio on your
+  machine behaves the way the fake does.
+- A green Windows CI run proves the code compiles for Windows and the installer packages. It never opens a
+  speaker, a device, or a volume flyout.
+- The hardware run proves steps 8–8d on one machine on one Windows version. It says nothing about steps
+  1–7 or 9–20, and nothing about other machines, audio devices, or Windows versions.
+
+### Results reported from the hardware run
+
+| Test | Step | Observed |
+| --- | --- | --- |
+| Continuous volume drag | 8 | The Windows volume flyout responds while SONO's slider is being dragged |
+| External volume synchronization | 8a | Changing the volume through Windows updates SONO's slider |
+| Restart persistence | 8b | Restarting SONO does not change the existing Windows volume |
+| Mute synchronization | 8c | Muting through SONO also mutes Windows |
+| Volume adjustment while muted | 8d | Adjusting SONO's slider while muted is accepted and the chosen level is kept for unmute |
+
+One detail of row 8d was not recorded: the row asks for SONO to clear the mute as soon as the slider
+moves. The report confirms the level is accepted and keeps its value until unmute, but not whether the
+tray icon left the muted state during the drag. If it did not, that is a defect to file, not a wording
+change here.
+
+## 10. Result table
 
 | Date | Windows version | Build result | Steps passed | Failures | Tester |
 | --- | --- | --- | --- | --- | --- |
-| — | — | Not run | — | — | — |
+| 2026-12-25 | not recorded | Installed from the CI artifact of `ad18b1b` (run 51738392397) | 8, 8a, 8b, 8c, 8d — 5 steps | none | Project owner, manual run on their Windows laptop |
+| — | — | Steps 1–7 and 9–20 | — | still unrun | — |
 
 When you report a failure, include: the step number, what you saw, whether it reproduces, the file
 format, whether it was the installed build or `desktop:dev`, and any message from the player bar, the
