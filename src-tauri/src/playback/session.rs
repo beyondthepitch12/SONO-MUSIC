@@ -424,6 +424,8 @@ pub fn test_tracks(count: usize) -> Vec<super::PlayableTrack> {
             artist_name: None,
             album_title: None,
             duration_hint: Some(Duration::from_secs(60)),
+            has_artwork: false,
+            artwork_mime: None,
         })
         .collect()
 }

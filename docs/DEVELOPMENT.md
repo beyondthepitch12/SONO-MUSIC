@@ -77,11 +77,11 @@ plugin, so the browser preview cannot open it. Test import and rescan with `npm 
 | --- | --- | --- |
 | `npm run typecheck` | `tsc --noEmit` for app and node configs | Yes |
 | `npm run lint` | ESLint over the repository | Yes |
-| `npm test` | Vitest unit tests (11 files, 80 tests) | Yes |
+| `npm test` | Vitest unit tests (11 files, 85 tests) | Yes |
 | `npm run build` | `tsc -b` plus Vite production bundle into `dist/` | Yes |
 | `cd src-tauri && cargo check --all-targets` | Rust type check, warning-free | Yes |
 | `cd src-tauri && cargo clippy --all-targets -- -D warnings` | Rust lints, warnings denied (also in CI) | Yes |
-| `cd src-tauri && cargo test` | Rust unit and integration tests (103 tests) | Yes |
+| `cd src-tauri && cargo test` | Rust unit and integration tests (107 tests) | Yes |
 | `cd src-tauri && cargo fmt --check` | Rust formatting gate (also enforced in CI) | Yes |
 | `npm run desktop:build` | Windows installer via NSIS | **Not tested** (Linux container) |
 | `npx tauri build --no-bundle` | Desktop binary without installer | See note below |
@@ -206,7 +206,7 @@ Platform     Linux container (x86_64), no display server, no audio device
 Results      typecheck pass · lint pass · vitest 80/80 pass · vite build pass
              cargo check --all-targets pass (0 warnings)
              cargo clippy --all-targets -- -D warnings pass
-             cargo test 103/103 pass (playback state machine + real WAV decode/seek)
+             cargo test 107/107 pass (playback state machine + real WAV decode/seek)
 Not verified Windows installer build, Windows runtime behaviour, audio reaching a speaker,
              gapless transitions, media keys, importing a large real music collection
 ```

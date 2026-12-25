@@ -1,7 +1,9 @@
 # Changelog
 
-What actually shipped, milestone by milestone. Anything listed here was exercised on Linux; the Windows
-installer has not been built anywhere yet. See `docs/DEVELOPMENT.md` for the exact commands and results.
+What actually shipped, milestone by milestone. Anything listed here was exercised on Linux unless it says
+otherwise. The Windows installer is produced by `.github/workflows/windows-installer.yml`, but Windows audio
+playback is still unverified: see `docs/WINDOWS_PLAYBACK_CHECKLIST.md`. See `docs/DEVELOPMENT.md` for the
+exact commands and results.
 
 ## Milestone 3 — Playback engine (branch `milestone-3-playback`)
 
@@ -29,9 +31,10 @@ Added
   playback is called verified.
 - Transport keyboard shortcuts (Space, Ctrl+←/→, Ctrl+↑/↓, Ctrl+M, media keys) with a pure resolver
   that ignores text fields and focused buttons, plus a shortcut list in the now-playing panel.
-- 58 new Rust tests (103 total) covering the queue, the state machine, every failure path, the
-  `loading`-before-`playing` guarantee, and real WAV decoding and seeking; 28 new frontend tests
-  (80 total) for payload validation, the revision guard, format gating, and shortcut resolution.
+- 62 new Rust tests (107 total) covering the queue, the state machine, every failure path, the
+  `loading`-before-`playing` guarantee, real WAV decoding and seeking, and the payload contract the UI
+  parses; 33 new frontend tests (85 total) for payload validation, the revision guard, format gating,
+  shortcut resolution, and applying an engine snapshot to the player.
 
 Changed
 
@@ -43,6 +46,19 @@ Changed
 - `RepeatMode` moved to `src/preferences`, where it is documented as a preference the engine does not
   honour yet.
 - CI installs `libasound2-dev` and runs `cargo clippy --all-targets -- -D warnings`.
+
+Fixed during Windows validation
+
+- The player showed "nothing playing" while audio was playing. The frontend validates every snapshot
+  before it may repaint the player, and its queue entry required `hasArtwork` and `artworkMime` while the
+  Rust `QueueEntry` sent neither. Every snapshot produced once playback started therefore failed
+  validation: the command reply turned into an error and the `sono://playback-state` listener dropped the
+  event in its `catch`, so the player kept the state it had before the track started.
+  `PlayableTrack` and `QueueEntry` now carry the artwork metadata resolved from the library, and
+  `src/playback/__fixtures__/playback-snapshot.json` is parsed by the frontend and compared field for
+  field with the real serializer in Rust, so the two sides cannot drift again without a test failing.
+- The event listener now logs a rejected payload instead of discarding it silently, because silence is
+  what made this look like a frozen player rather than a contract error.
 
 Not delivered in this milestone (tracked in `docs/ROADMAP.md`)
 

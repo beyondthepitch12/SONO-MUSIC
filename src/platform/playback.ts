@@ -131,8 +131,11 @@ function onState(listener: (state: PlaybackState) => void): () => void {
   void listen<unknown>(PLAYBACK_STATE_EVENT, (event) => {
     try {
       listener(parsePlaybackState(event.payload));
-    } catch {
-      // A malformed state event must not break the player that already works.
+    } catch (cause) {
+      // A malformed event must not break a player that already works, but staying
+      // quiet about it hides a frozen player, which is what a contract mismatch
+      // looks like from the outside.
+      console.warn('SONO ignored an invalid playback state event', cause);
     }
   })
     .then((stopListening) => {

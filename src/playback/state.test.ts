@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 
 import { SonoError } from '@/core/errors';
 import type { PlaybackState } from '@/playback';
+import { parsePlaybackState } from '@/playback/parse';
+
+import enginePayload from '@/playback/__fixtures__/playback-snapshot.json';
 import {
   applySnapshot,
   INITIAL_PLAYBACK_VIEW,
@@ -72,5 +75,42 @@ describe('view helpers', () => {
       new SonoError('unsupported-format', 'SONO cannot decode OPUS files yet.'),
     );
     expect(view.unavailable).toBe(false);
+  });
+});
+
+describe('player synchronisation with the engine', () => {
+  it('moves the player from idle to the track the engine is playing', () => {
+    const parsed = parsePlaybackState(enginePayload);
+
+    const view = applySnapshot(INITIAL_PLAYBACK_VIEW, parsed);
+
+    expect(view.playback.status).toBe('playing');
+    expect(view.playback.track?.title).toBe('Midnight Drive');
+    expect(view.playback.track?.hasArtwork).toBe(true);
+    expect(view.playback.positionMs).toBe(4_250);
+    expect(view.playback.durationMs).toBe(215_000);
+    expect(view.playback.queueIndex).toBe(0);
+  });
+
+  it('follows a position tick from the engine without touching the track', () => {
+    const playing = applySnapshot(INITIAL_PLAYBACK_VIEW, parsePlaybackState(enginePayload));
+    const tick = parsePlaybackState({
+      ...enginePayload,
+      revision: 8,
+      positionMs: 5_000,
+    });
+
+    const view = applySnapshot(playing, tick);
+
+    expect(view.playback.positionMs).toBe(5_000);
+    expect(view.playback.track?.trackId).toBe(playing.playback.track?.trackId);
+    expect(view.playback.status).toBe('playing');
+  });
+
+  it('ignores a late tick from the previous revision', () => {
+    const playing = applySnapshot(INITIAL_PLAYBACK_VIEW, parsePlaybackState(enginePayload));
+    const late = parsePlaybackState({ ...enginePayload, revision: 6, positionMs: 900 });
+
+    expect(applySnapshot(playing, late)).toBe(playing);
   });
 });

@@ -39,6 +39,10 @@ rodio = { version = "0.23", default-features = false, features = [
   "symphonia-alac",
 ] }
 
+[dev-dependencies]
+# Used by the playback contract test, which pins the JSON shape the UI parses.
+serde_json = "1"
+
 [features]
 # Enabled by `tauri build` so the app loads the bundled frontend instead of the dev server.
 custom-protocol = ["tauri/custom-protocol"]

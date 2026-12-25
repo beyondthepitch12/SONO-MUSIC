@@ -266,6 +266,8 @@ fn playable_track(track: Track) -> Result<PlayableTrack, CommandError> {
             .duration_ms
             .filter(|value| *value > 0)
             .map(|value| Duration::from_millis(value as u64)),
+        has_artwork: track.has_artwork,
+        artwork_mime: track.artwork_mime,
     })
 }
 
@@ -327,6 +329,23 @@ mod tests {
         assert_eq!(resolved.id, "track-id");
         assert_eq!(resolved.duration_hint, Some(Duration::from_millis(215_000)));
         assert_eq!(resolved.title, "Midnight Drive");
+
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn resolution_keeps_the_artwork_metadata_so_the_player_can_show_the_cover() {
+        let name = format!("sono-playback-artwork-{}.mp3", std::process::id());
+        let path = std::env::temp_dir().join(&name);
+        std::fs::write(&path, b"not real audio").expect("write placeholder");
+
+        let mut source = track("track-id", &name, false);
+        source.has_artwork = true;
+        source.artwork_mime = Some("image/png".to_string());
+
+        let resolved = playable_track(source).expect("resolved");
+        assert!(resolved.has_artwork);
+        assert_eq!(resolved.artwork_mime.as_deref(), Some("image/png"));
 
         let _ = std::fs::remove_file(&path);
     }

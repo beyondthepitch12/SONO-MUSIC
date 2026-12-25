@@ -139,6 +139,11 @@ pub struct PlayableTrack {
     /// Duration recorded by the importer. The decoder's own duration wins when
     /// it reports one, because the tag can be wrong.
     pub duration_hint: Option<Duration>,
+    /// Whether the library has embedded artwork for this track. The UI reads this
+    /// to choose between a cover and the neutral placeholder, so it must survive
+    /// the trip through the queue.
+    pub has_artwork: bool,
+    pub artwork_mime: Option<String>,
 }
 
 impl PlayableTrack {
@@ -151,6 +156,8 @@ impl PlayableTrack {
             duration_ms: duration
                 .or(self.duration_hint)
                 .map(|value| value.as_millis() as i64),
+            has_artwork: self.has_artwork,
+            artwork_mime: self.artwork_mime.clone(),
         }
     }
 }
@@ -175,6 +182,8 @@ pub struct QueueEntry {
     pub artist_name: Option<String>,
     pub album_title: Option<String>,
     pub duration_ms: Option<i64>,
+    pub has_artwork: bool,
+    pub artwork_mime: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]

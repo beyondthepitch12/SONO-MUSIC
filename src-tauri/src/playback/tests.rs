@@ -791,3 +791,102 @@ fn enqueueing_into_an_empty_queue_selects_the_first_entry() {
         Some("track-0")
     );
 }
+
+/// A snapshot built the way the engine builds one, for the contract tests below.
+fn playing_snapshot_with_artwork() -> PlaybackSnapshot {
+    let entry = super::QueueEntry {
+        track_id: "t1".to_string(),
+        title: "Midnight Drive".to_string(),
+        artist_name: Some("Night Runner".to_string()),
+        album_title: Some("Neon".to_string()),
+        duration_ms: Some(215_000),
+        has_artwork: true,
+        artwork_mime: Some("image/png".to_string()),
+    };
+    PlaybackSnapshot {
+        revision: 7,
+        status: PlaybackStatus::Playing,
+        track: Some(entry.clone()),
+        position_ms: 4_250,
+        duration_ms: Some(215_000),
+        volume: 1.0,
+        muted: false,
+        queue: vec![entry],
+        queue_index: Some(0),
+        error: None,
+    }
+}
+
+/// The UI validates every snapshot with `src/playback/parse.ts` before it is
+/// allowed to repaint the player. A field renamed or dropped on this side makes
+/// that validation fail, and a failed snapshot leaves the player frozen on the
+/// previous state even though audio is playing. Pinning both sides to one file
+/// makes that drift a test failure instead of a silent freeze.
+#[test]
+fn the_snapshot_serialises_to_the_fixture_the_ui_parses() {
+    let actual = serde_json::to_value(playing_snapshot_with_artwork()).expect("serialise");
+    let expected: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../src/playback/__fixtures__/playback-snapshot.json"
+    ))
+    .expect("the fixture is valid JSON");
+
+    assert_eq!(actual, expected);
+}
+
+fn sorted_keys(value: &serde_json::Value) -> Vec<String> {
+    let mut keys: Vec<String> = value
+        .as_object()
+        .expect("a JSON object")
+        .keys()
+        .cloned()
+        .collect();
+    keys.sort();
+    keys
+}
+
+/// The contract test above builds a snapshot by hand. This one starts playback on
+/// the real session, so a field that `entry()` forgets to fill cannot pass.
+#[test]
+fn a_snapshot_from_the_real_playback_path_matches_the_ui_contract() {
+    let (mut session, _output) = session();
+    session
+        .request(PlaybackRequest::PlayQueue {
+            tracks: test_tracks(2),
+            start_index: 0,
+        })
+        .expect("queue starts");
+    let snapshot = session
+        .request(PlaybackRequest::Snapshot)
+        .expect("snapshot");
+
+    let actual = serde_json::to_value(&snapshot).expect("serialise");
+    let expected: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../src/playback/__fixtures__/playback-snapshot.json"
+    ))
+    .expect("the fixture is valid JSON");
+
+    assert_eq!(sorted_keys(&actual), sorted_keys(&expected));
+    assert_eq!(
+        sorted_keys(&actual["track"]),
+        sorted_keys(&expected["track"])
+    );
+    assert_eq!(
+        sorted_keys(&actual["queue"][0]),
+        sorted_keys(&expected["queue"][0])
+    );
+}
+
+#[test]
+fn a_queue_entry_carries_the_artwork_metadata_of_its_track() {
+    let mut track = test_tracks(1).remove(0);
+    track.has_artwork = true;
+    track.artwork_mime = Some("image/png".to_string());
+
+    let entry = track.entry(None);
+
+    assert!(
+        entry.has_artwork,
+        "the player would show a placeholder instead of the cover"
+    );
+    assert_eq!(entry.artwork_mime.as_deref(), Some("image/png"));
+}

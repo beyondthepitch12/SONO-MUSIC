@@ -3,31 +3,17 @@ import { describe, expect, it } from 'vitest';
 import { SonoError } from '@/core/errors';
 import { parsePlaybackState, parseQueueEntry } from '@/playback/parse';
 
-const entry = {
-  trackId: 'track-1',
-  title: 'Midnight Drive',
-  artistName: 'Night Runner',
-  albumTitle: 'Neon',
-  durationMs: 215_000,
-  hasArtwork: true,
-  artworkMime: 'image/png',
-};
+// The payload below is the one the Rust engine serialises, checked field for field
+// by `the_snapshot_serialises_to_the_fixture_the_ui_parses` in
+// `src-tauri/src/playback/tests.rs`. Both languages read this file, so neither side
+// can change the shape without the other failing.
+import enginePayload from '@/playback/__fixtures__/playback-snapshot.json';
 
-const state = {
-  revision: 7,
-  status: 'playing',
-  track: entry,
-  positionMs: 42_000,
-  durationMs: 215_000,
-  volume: 0.8,
-  muted: false,
-  queue: [entry],
-  queueIndex: 0,
-  error: null,
-};
+const state = enginePayload as Record<string, unknown>;
+const entry = enginePayload.track;
 
 describe('parsePlaybackState', () => {
-  it('accepts a complete payload from the audio worker', () => {
+  it('accepts the payload the audio worker actually sends', () => {
     const parsed = parsePlaybackState(state);
     expect(parsed.revision).toBe(7);
     expect(parsed.status).toBe('playing');
@@ -35,6 +21,21 @@ describe('parsePlaybackState', () => {
     expect(parsed.queue).toHaveLength(1);
     expect(parsed.queueIndex).toBe(0);
     expect(parsed.error).toBeNull();
+  });
+
+  it('keeps the artwork metadata the player bar renders', () => {
+    const parsed = parsePlaybackState(state);
+    expect(parsed.track?.hasArtwork).toBe(true);
+    expect(parsed.track?.artworkMime).toBe('image/png');
+  });
+
+  it('rejects a queue entry without artwork metadata instead of guessing', () => {
+    // A backend that omits these fields used to freeze the player: every snapshot
+    // failed validation and the UI kept showing the previous state.
+    const { hasArtwork: _hasArtwork, ...withoutArtworkFlag } = entry;
+    expect(() =>
+      parsePlaybackState({ ...state, track: withoutArtworkFlag }),
+    ).toThrow(/"hasArtwork" must be a boolean/);
   });
 
   it('accepts an idle payload with nothing loaded', () => {
@@ -91,7 +92,7 @@ describe('parseQueueEntry', () => {
       artworkMime: null,
       hasArtwork: false,
     });
-    expect(parsed.trackId).toBe('track-1');
+    expect(parsed.trackId).toBe('t1');
     expect(parsed.artistName).toBeNull();
     expect(parsed.durationMs).toBeNull();
     expect(parsed.hasArtwork).toBe(false);
