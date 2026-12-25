@@ -26,7 +26,7 @@ export function AlbumGrid({ albums }: AlbumGridProps) {
           <Artwork
             hasArtwork={album.hasArtwork}
             mime={album.artworkMime}
-            size="md"
+            size="fill"
             trackId={album.artworkTrackId}
           />
           <p className="sono-albums__title">{displayAlbumTitle(album.title)}</p>

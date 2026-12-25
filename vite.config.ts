@@ -1,7 +1,7 @@
 import { fileURLToPath, URL } from 'node:url';
 
 import react from '@vitejs/plugin-react';
-import { defineConfig } from 'vite';
+import { defineConfig } from 'vitest/config';
 
 const devServerPort = 1420;
 
@@ -9,6 +9,9 @@ const devServerPort = 1420;
 // must stay visible for Rust-side errors.
 export default defineConfig({
   plugins: [react()],
+  // The layout contract tests in src/ui read stylesheets as text (`?raw`); without
+  // this, Vitest replaces every CSS import with an empty string.
+  test: { css: true },
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

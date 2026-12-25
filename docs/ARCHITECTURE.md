@@ -37,6 +37,7 @@ that later milestones must follow. Sections marked **(planned)** are not impleme
 ┌───────────────────────────────▼──────────────────────────────────────┐
 │  Rust core (src-tauri)                                               │
 │  Window · SQLite connection · migrations · typed commands            │
+│  Audio worker thread · CPAL output stream · playback queue           │
 └──────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -59,7 +60,7 @@ Rules:
 | `src/platform` | Runtime detection, `runtime_info` parsing, error mapping, library command wrappers, file-dialog wrapper | Implemented, unit tested |
 | `src/providers` | `MusicProvider` contract, capability flags, `ProviderRegistry` | Contract + registry only; no provider adapters |
 | `src/library` | Track/album/artist/folder contracts, IPC payload validation, display formatting, React hooks (`useLibrary`, `useLibraryImport`, `useLibraryFolders`) | Implemented, unit tested |
-| `src/playback` | Playback state model, queue, transport commands | State model only; no audio engine (Milestone 3) |
+| `src/playback` | Playback state model, IPC validation, revision guard, shared store, track-play hook | Implemented against the Rust engine; unit tested |
 | `src/playlists` | Playlist model and artwork kinds (`none` / `custom` / `default`) | Types + stub; Milestone 4 |
 | `src/downloads` | Download job model and queue contract | Types + stub; Milestone 5 |
 | `src/discovery` | Search and discovery contracts, provider fan-out | Stub; local search runs through `src/library` today, provider search is later |
@@ -98,6 +99,18 @@ Current command surface:
 | `library_list_artists` | `query: SearchQuery` | Artists with track and album counts |
 | `library_list_folders` | — | Remembered folders with scan state |
 | `library_read_artwork` | `trackId: string` | Raw artwork bytes for one track, returned as an IPC binary response |
+| `playback_state` | — | Current `PlaybackSnapshot` |
+| `playback_play_track` | `trackId: string` | Replace the queue with one track and start it |
+| `playback_play_tracks` | `trackIds: string[]`, `startIndex?: number` | Replace the queue with a list and start at an index |
+| `playback_play_queue_index` | `index: number` | Start an entry that is already queued |
+| `playback_enqueue` | `trackIds: string[]` | Append tracks without starting them |
+| `playback_remove_from_queue` | `index: number` | Remove one entry; removing the current track stops playback |
+| `playback_clear_queue` | — | Drop the queue and stop |
+| `playback_next` / `playback_previous` | — | Transport navigation (see the queue rules below) |
+| `playback_pause` / `playback_resume` / `playback_stop` | — | Transport control |
+| `playback_seek` | `positionMs: number` | Seek inside the current track, clamped to its duration |
+| `playback_set_volume` / `playback_set_muted` | `volume: number` / `muted: boolean` | Level and mute, clamped to 0–1. In system mode this is the Windows master volume and mute, so it affects the whole PC |
+| `playback_supported_formats` | — | Extensions the audio engine can decode |
 
 Import and rescan run on a blocking worker with its own SQLite connection, so the UI keeps reading a WAL
 snapshot while rows are written. Progress is pushed on the `sono://import-progress` event; the payload
@@ -134,6 +147,170 @@ Cancellation is checked once per walked entry, once before each root, and once p
 progress during discovery: a cancel request stops the walk on the next entry instead of finishing a slow
 tree first. A cancelled run reports the unique files found before the stop as `discovered`, whether the
 cancel landed mid-walk or between two roots, and writes nothing.
+
+### Volume
+
+Two modes, decided at start by whether a platform control can be opened:
+
+| Mode | Gain stage | Snapshot `volumeSource` | Reach |
+| --- | --- | --- | --- |
+| `system` (Windows with Core Audio) | `IAudioEndpointVolume` on the default render endpoint | `"system"` | Every application on the machine |
+| `internal` | `rodio::Player::set_volume` on SONO's own sink | `"internal"` | SONO only |
+
+**In system mode the player bar's volume slider and mute button are the Windows master volume and mute, so they change the level of the whole PC.** This is deliberate: it is what makes the slider, the Windows flyout, and the media keys stay in step. In the fallback mode they affect SONO alone, and the tooltip says so.
+
+Rules that follow from having exactly one gain stage:
+
+- **Never two gain stages.** In system mode the sink stays at `1.0` and the endpoint carries the level. Applying both would make 50 % sound like 25 %.
+- **Adopt, never write, at start.** The worker reads the endpoint level and mute state once and adopts them. Starting SONO cannot change the volume of the machine, and a missing endpoint leaves the previous level untouched.
+- **External changes come in.** The worker samples the endpoint every tick (250 ms) and emits `sono://playback-state` when the level moved by more than 0.005 or the mute state flipped, so the flyout, the media keys, or another application move SONO's slider.
+- **Commands ack through the reply.** A `SetVolume` bumps the revision but does not broadcast, because a drag sends up to ~16 of them a second and each broadcast carries the full queue.
+- **Degrade, do not fail.** If the endpoint cannot be opened, or disappears mid-session (device unplugged, audio service stopped), the session falls back to its own gain at the level the user chose and reports `internal`. It probes again every 8 ticks, so a device that comes back is adopted.
+
+The port is `src-tauri/src/playback/volume`: a `SystemVolume` trait, the Windows implementation, and a factory that yields nothing on platforms without one. The state machine only sees the trait, so the rule set above is tested on Linux against a fake endpoint, and Android can implement the trait later.
+
+COM is per thread. The audio worker creates the control itself, initialising an apartment-threaded apartment the same way cpal does before it opens the device; the Tauri command threads never touch Core Audio.
+
+## Playback engine
+
+The audio engine lives entirely in the Rust core (`src-tauri/src/playback/`). The frontend never
+creates an audio element, never runs a position timer, and never assumes a track started: it renders
+`PlaybackSnapshot` values that the worker produced.
+
+#### Audio library decision
+
+| Layer | Crate | Version | Licence | Why |
+| --- | --- | --- | --- | --- |
+| Output device | `cpal` | 0.18.2 (through rodio) | Apache-2.0 | The de-facto Rust audio I/O crate; WASAPI on Windows, ALSA/PipeWire on Linux |
+| Decoding | `symphonia` | 0.5.5 (through rodio) | MPL-2.0 | Pure-Rust demuxers and decoders, no C toolchain, supports seeking |
+| Device + decoder glue | `rodio` | 0.23.0 | MIT OR Apache-2.0 | One dependency for stream lifetime, a player with pause/seek/position/volume, and decoder setup |
+| Windows master volume | `windows` | 0.62.2 | MIT OR Apache-2.0 | Core Audio `IAudioEndpointVolume` on the default render endpoint; the same crate version cpal already pulls in |
+
+Alternatives considered:
+
+- **Raw `cpal` + `symphonia`** gives full control but means writing the mixer, the ring buffer, the
+  resampler, and the channel converter, then testing all of it. That is a large amount of real-time
+  audio code for a milestone whose goal is reliable local playback.
+- **rodio 0.21** is the pre-rewrite line: widely used and stable, but no longer the maintained
+  branch, so fixes for Windows device changes would not arrive.
+- **A C decoder stack (FFmpeg, libmpg123, libopus)** would add build complexity on Windows, licence
+  questions, and a larger binary. Not justified for the formats SONO plays today.
+
+Risk accepted and mitigated: rodio's README warns that its core engine is being rewritten (tracking
+issue #901) and that the current API is under-documented. 0.23.0 is a published, stable release on the
+rewritten engine (`MixerDeviceSink` + `Player`), the dependency is pinned to `0.23` so a 0.24 rewrite
+cannot arrive silently, and every rodio call sits behind the `AudioOutput` trait. Replacing rodio —
+with raw cpal, or with the pre-rewrite line — is a change to `output.rs` only; the queue and the state
+machine never mention it.
+
+Codec features enabled: `playback`, `mp3`, `flac`, `wav` (PCM), `vorbis` (Ogg), `mp4` (ISO-MP4 + AAC),
+`symphonia-aiff`, `symphonia-alac`. Recording, dither, noise, and WAV output are off because SONO
+does not use them.
+
+#### Lifecycle and threading
+
+```text
+UI thread            Tauri async runtime        sono-audio thread
+─────────            ───────────────────        ─────────────────
+playback_play_track ─▶ spawn_blocking ─────────▶ recv request
+                       (waits for reply)         ├─ load file (Symphonia)
+                                                 ├─ start source
+                       ◀──── reply: snapshot ────┤
+                                                 ├─ emit sono://playback-state
+                                                 └─ every 250 ms: sample position,
+                                                    detect end of track, emit if changed
+```
+
+- One `PlaybackEngine` is created in `setup` and owned by `AppState`. It spawns the `sono-audio`
+  thread and keeps a channel handle.
+- The thread owns the `MixerDeviceSink` (the CPAL stream) and the `Player`. The device is opened once,
+  on the first play, and stays open for the app lifetime; no command opens a stream, so switching
+  tracks costs a decode, not a device re-initialisation.
+- Commands are applied in arrival order on that single thread, so a burst of `next`/`pause`/`seek`
+  cannot interleave. Each command is answered with the resulting snapshot.
+- Commands run inside `spawn_blocking`, so waiting for a decoder never blocks the UI or the async
+  runtime's worker threads.
+- The worker never touches SQLite. Track ids are resolved to paths in the command layer (a short
+  read), and the resolved list is what the worker holds. A long import or a busy database therefore
+  cannot stall audio, and audio cannot hold a database lock.
+- On `RunEvent::Exit` the app asks the worker to stop and release the device; `Drop` for the engine
+  also shuts the thread down, so a panic in the UI cannot leave a stream running.
+
+#### Queue rules
+
+| Action | Result |
+| --- | --- |
+| Play a track | Queue becomes that single track, index 0, playback starts |
+| Play a list from a row | Queue becomes the list, index is the row, playback starts |
+| Add to queue | Appends; with an empty queue the first appended track is selected but **not** started |
+| Remove an entry | Earlier entries shift the index; removing the current track stops playback and clears the selection |
+| Clear | Queue and selection empty, output stopped |
+| Next | Next entry, or `ended` when the current track is the last one |
+| Previous | Restarts the current track if it has played **3 s or more**; otherwise the previous entry; on the first entry it restarts |
+| Track ends | Advances exactly once; on the last entry the status becomes `ended` at the track's duration |
+
+The 3-second threshold matches what listeners expect from a "back" button: a short press means "the
+previous track", a press later in the song means "start this one again". It is a single constant
+(`PREVIOUS_RESTART_THRESHOLD`) so the behaviour is testable and documented in one place.
+
+Repeat and shuffle are **not** implemented in this milestone. The preference type keeps the fields so
+they do not silently vanish, and the engine plays the queue once, in order.
+
+#### IPC and event rules
+
+- Commands carry user intent and return the resulting snapshot, so the caller always knows what the
+  backend did even if an event is lost.
+- `sono://playback-state` carries the same snapshot for changes the UI did not ask for: position
+  ticks, end of track, device loss.
+- Every snapshot has a `revision` that increases with each change. The frontend drops any payload
+  with a lower revision than the one it shows, so a late tick from the previous track can never
+  repaint the player with the old title.
+- Position is sampled four times a second (250 ms) while playing and not at all while idle or paused:
+  smooth enough for the progress bar, quiet enough for a low-power laptop.
+- The UI subscribes once, in `src/playback/store.ts`, and every component reads that store. The
+  subscription returns an unsubscribe function and tolerates a missing Tauri bridge.
+
+#### Keyboard shortcuts
+
+| Keys | Action |
+| --- | --- |
+| `Space` | Play or pause |
+| `Ctrl + →` / `Ctrl + ←` | Next / previous track |
+| `Ctrl + ↑` / `Ctrl + ↓` | Volume up / down in 5% steps |
+| `Ctrl + M` | Mute or unmute |
+| Media keys | Play/pause, next, previous when the platform reports them |
+
+The mapping is a pure function in `src/playback/shortcuts.ts`, so it is unit tested without a DOM.
+Keys are ignored while focus is in a text field, a select, or a focused button or slider, because those
+elements already use Space and the arrows for their own behaviour. Global media keys and the Windows
+media overlay need Media Session integration, which is not implemented.
+
+#### Supported formats
+
+Decodable today: MP3, FLAC, WAV, AIFF, M4A/MP4 (AAC and ALAC), OGG/OGV Vorbis.
+
+Imported but **not** playable yet: Opus, Speex, APE, WavPack, Musepack, and raw ADTS `.aac`. The
+importer accepts them because they are legitimate music files and the metadata reader understands
+them, but the decoder stack has no codec for them. The UI disables their Play control and the backend
+returns `unsupported-format` with the format named, rather than failing silently or pretending to
+play. Adding Opus would mean the `symphonia-adapter-libopus` C adapter; that is a later decision, not
+a hidden gap.
+
+#### Failure handling
+
+| Situation | What happens |
+| --- | --- |
+| Track id no longer in the library | `track-not-found`, nothing changes |
+| Track marked missing by a scan | `track-missing`, nothing changes |
+| File vanished or unreadable | `track-unavailable` before the decoder runs |
+| Format without a decoder | `unsupported-format`, named in the message |
+| Corrupt or truncated audio | `playback-failed` with the decoder's reason; the queue is kept so the user can retry |
+| No output device / device removed mid-track | `audio-device-unavailable`; the dead stream is dropped and the next play opens a fresh one |
+| Seek not supported by the decoder | `seek-failed`, playback continues |
+| Track removed from the queue while playing | Playback stops instead of silently starting something else |
+
+A failure never panics the app: the worker records the error in the state, the player shows the
+message, and the rest of SONO keeps working.
 
 ## 5. Storage
 
@@ -246,10 +423,22 @@ interface MusicProvider {
 | D12 | Import runs on a blocking worker with its own connection, progress via events | Keeps the UI responsive during large imports and lets reads continue from the WAL snapshot | Import becomes CPU-bound enough to need a thread pool |
 | D13 | Artwork stored as files, fetched as raw IPC bytes | No blobs in SQLite, no base64 inflation, and the frontend can release them with `URL.revokeObjectURL` | Thumbnails are needed for very large libraries |
 | D14 | Query sorting maps to a fixed column allow-list | Sort fields never reach SQL as text, so no injection surface | Never expected |
+| D15 | rodio 0.23 for playback, with cpal 0.18 and Symphonia 0.5 underneath | One maintained dependency covers device lifetime, decode, seek, position, and volume; pure-Rust decoding avoids a C toolchain on Windows | rodio 0.24 changes the API, or a needed codec (Opus) forces a different stack |
+| D16 | Audio runs on one dedicated worker thread, owned by `AppState` | The device opens once, commands are serialised, and a slow decode never blocks the UI or a command thread | Multiple simultaneous outputs are required (not planned) |
+| D17 | Commands resolve tracks to paths before queueing; the worker has no database access | Audio cannot hold a SQLite lock, and a long import cannot stall playback | Playback needs live library data mid-stream (it does not) |
+| D18 | Snapshots carry a monotonic `revision`; the UI drops older ones | Late events cannot overwrite a newer track, which is the classic cause of a player showing the wrong song | Never expected |
+| D19 | `AudioOutput` trait with a fake implementation for tests | The full queue and state machine are tested on machines without a sound card; only real output needs Windows | A second platform backend (Android Media3) needs its own trait implementation |
+| D20 | Playback advertises fewer formats than the importer accepts | The importer should not reject files it can catalogue, but the player must not claim a codec it lacks; unsupported files fail with a named error | An Opus/APE decoder is added |
 
 ## 11. Known gaps
 
-- No audio engine: the player bar still renders the real idle state with disabled transport controls.
+- Playback is implemented but only verified on Linux without a sound card: decoding, seeking, and the
+  state machine are tested, real Windows output is not. See `docs/WINDOWS_PLAYBACK_CHECKLIST.md`.
+- No repeat, shuffle, crossfade, gapless transitions, equaliser, or audio effects. The queue plays
+  once, in order.
+- No Media Session / SMTC integration, so the Windows media overlay and hardware media keys do not
+  control SONO; no "resume where you left off" persistence.
+- Opus, Speex, APE, WavPack, Musepack, and raw ADTS AAC are imported but not playable.
 - No provider adapter, no network layer, no download transport.
 - No persistence for preferences; the Settings screen shows defaults (plus the real folder list) and
   says so. Folder watching is not implemented, so `watchForChanges` is a default with no watcher behind

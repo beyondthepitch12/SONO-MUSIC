@@ -228,7 +228,7 @@ pub fn mark_track_present(conn: &Connection, id: &str, now_ms: i64) -> Result<()
     Ok(())
 }
 
-#[cfg(test)]
+/// One track by id. Used by playback to resolve a playable file from the library.
 pub fn track_by_id(conn: &Connection, id: &str) -> Result<Option<Track>, StorageError> {
     let sql = format!("SELECT {TRACK_COLUMNS} FROM tracks WHERE id = ?1");
     let track = conn

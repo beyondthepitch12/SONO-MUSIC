@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
 import type { SectionDefinition, SectionId } from '@/app/navigation';
+import { usePlaybackShortcuts } from '@/playback/shortcuts';
 
 import { NowPlayingPanel } from './NowPlayingPanel';
 import { PlayerBar } from './PlayerBar';
@@ -28,6 +29,8 @@ export function AppShell({
   onClosePanel,
   children,
 }: AppShellProps) {
+  usePlaybackShortcuts();
+
   return (
     <div className="sono-shell" data-panel={isPanelOpen ? 'open' : 'closed'}>
       <Sidebar activeSection={section.id} onSelect={onSelectSection} />

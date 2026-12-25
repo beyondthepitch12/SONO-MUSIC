@@ -14,6 +14,16 @@ export type SonoErrorCode =
   | 'import-in-progress'
   | 'artwork-not-found'
   | 'unsupported-file'
+  | 'track-not-found'
+  | 'track-missing'
+  | 'track-unavailable'
+  | 'unsupported-format'
+  | 'audio-device-unavailable'
+  | 'playback-failed'
+  | 'seek-failed'
+  | 'nothing-playing'
+  | 'invalid-queue-index'
+  | 'engine-unavailable'
   | 'unknown';
 
 export interface SonoErrorOptions {
@@ -50,4 +60,40 @@ export function toSonoError(value: unknown): SonoError {
     return new SonoError('unknown', value.message, { cause: value });
   }
   return new SonoError('unknown', String(value));
+}
+
+/** Codes the backend may return in a `{ code, message }` rejection. */
+const KNOWN_CODES: readonly SonoErrorCode[] = [
+  'invalid-input',
+  'storage-unavailable',
+  'platform-unavailable',
+  'import-in-progress',
+  'artwork-not-found',
+  'unsupported-file',
+  'track-not-found',
+  'track-missing',
+  'track-unavailable',
+  'unsupported-format',
+  'audio-device-unavailable',
+  'playback-failed',
+  'seek-failed',
+  'nothing-playing',
+  'invalid-queue-index',
+  'engine-unavailable',
+];
+
+/** Maps a rejected Tauri command into a `SonoError`, keeping the backend's code. */
+export function parseIpcError(cause: unknown): SonoError {
+  if (typeof cause === 'object' && cause !== null) {
+    const record = cause as Record<string, unknown>;
+    const code = record['code'];
+    const message = record['message'];
+
+    if (typeof message === 'string' && message.length > 0) {
+      const mapped = KNOWN_CODES.find((known) => known === code) ?? 'unknown';
+      return new SonoError(mapped, message, { cause });
+    }
+  }
+
+  return toSonoError(cause);
 }

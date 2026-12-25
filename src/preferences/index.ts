@@ -5,13 +5,19 @@
  * Persistence arrives with the storage milestone; nothing here is telemetry.
  */
 
-import type { RepeatMode } from '@/playback';
 import type { Result } from '@/core/result';
 import type { SonoError } from '@/core/errors';
 
 export type ThemeId = 'sono-dark';
 
 export type StartupSection = 'library' | 'playlists' | 'downloads' | 'search';
+
+/**
+ * Repeat and shuffle are recorded here but not honoured yet: the playback engine
+ * in this milestone plays the queue once, in order. Keeping the fields typed
+ * avoids a preference that silently disappears when the feature lands.
+ */
+export type RepeatMode = 'off' | 'one' | 'all';
 
 export interface PlaybackPreferences {
   readonly volume: number;

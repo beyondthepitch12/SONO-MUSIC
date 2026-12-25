@@ -85,16 +85,55 @@
   white-space: nowrap;
 }
 
-.sono-tracks__format,
-.sono-tracks__duration {
+/* These stay table cells. Changing a cell's display makes it stop participating
+   in the row box, so its background and border no longer line up with its
+   neighbours; the flex layout lives on the inner span instead. */
+.sono-tracks__format {
+  width: 5.5rem;
   font-size: var(--sono-font-size-xs);
   color: var(--sono-color-text-muted);
   white-space: nowrap;
 }
 
 .sono-tracks__duration {
-  text-align: right;
+  width: 7rem;
+  font-size: var(--sono-font-size-xs);
   font-variant-numeric: tabular-nums;
+  color: var(--sono-color-text-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sono-tracks th.sono-tracks__duration {
+  text-align: right;
+}
+
+.sono-tracks__duration-inner {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--sono-space-2);
+}
+
+.sono-tracks__queue {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--sono-radius-pill);
+  color: var(--sono-color-text-muted);
+  opacity: 0;
+}
+
+.sono-tracks__row:hover .sono-tracks__queue,
+.sono-tracks__queue:focus-visible {
+  opacity: 1;
+}
+
+.sono-tracks__queue:hover {
+  background-color: var(--sono-color-overlay-hover);
+  color: var(--sono-color-text);
 }
 
 @media (max-width: 900px) {
@@ -102,4 +141,30 @@
   .sono-tracks__format {
     display: none;
   }
+}
+
+.sono-tracks__row[data-playable='true'] {
+  cursor: pointer;
+}
+
+.sono-tracks__row[data-current='true'] td {
+  background-color: var(--sono-color-surface);
+}
+
+.sono-tracks__play {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--sono-radius-pill);
+  color: var(--sono-color-text-muted);
+}
+
+.sono-tracks__play:hover {
+  background-color: var(--sono-color-overlay-hover);
+  color: var(--sono-color-text);
+}
+
+.sono-tracks__row[data-current='true'] .sono-tracks__play {
+  color: var(--sono-color-accent-strong);
 }

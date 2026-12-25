@@ -101,3 +101,39 @@
   justify-content: flex-end;
   gap: var(--sono-space-1);
 }
+
+/* Range inputs replace the decorative rail: the fill is drawn by the browser
+   using the same tokens, and the thumb stays visible on the black surface. */
+.sono-player__slider {
+  flex: 1;
+}
+
+.sono-player__volume {
+  width: 84px;
+}
+
+.sono-player__status {
+  font-size: var(--sono-font-size-2xs);
+  letter-spacing: var(--sono-tracking-wide);
+  color: var(--sono-color-text-muted);
+}
+
+.sono-player__message {
+  grid-column: 1 / -1;
+  margin: 0;
+  padding-bottom: var(--sono-space-2);
+  font-size: var(--sono-font-size-2xs);
+  color: var(--sono-color-text-muted);
+  text-align: center;
+}
+
+.sono-player__dismiss {
+  margin-left: var(--sono-space-2);
+  color: var(--sono-color-text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.sono-player {
+  grid-template-rows: 1fr auto;
+}

@@ -1,6 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 
+import type { Track } from '@/library';
 import { useDebouncedValue, useLibrary } from '@/library/hooks';
+import { isPlayableFile } from '@/playback/formats';
+import { playbackActions, useSupportedPlaybackFormats } from '@/playback/store';
+import { useTrackPlay } from '@/playback/useTrackPlay';
 import { AlbumGrid } from '@/ui/components/AlbumGrid';
 import { ArtistList } from '@/ui/components/ArtistList';
 import { EmptyState } from '@/ui/components/EmptyState';
@@ -26,6 +30,16 @@ export function SearchScreen() {
   );
 
   const library = useLibrary(query);
+  const formats = useSupportedPlaybackFormats();
+  const isPlayableTrack = useCallback(
+    (track: Track) => !track.isMissing && isPlayableFile(track.filePath, formats),
+    [formats],
+  );
+  const playableIds = useMemo(
+    () => library.tracks.filter(isPlayableTrack).map((track) => track.id),
+    [library.tracks, isPlayableTrack],
+  );
+  const playback = useTrackPlay(playableIds);
   const term = search.trim();
   const hasTerm = term.length > 0;
   const albumResults = library.albums.slice(0, RESULT_LIMIT);
@@ -95,7 +109,14 @@ export function SearchScreen() {
           {library.tracks.length > 0 ? (
             <section className="sono-section">
               <h2 className="sono-section__title">Tracks</h2>
-              <TrackTable tracks={library.tracks} />
+              <TrackTable
+                currentTrackId={playback.currentTrackId}
+                isPlayable={isPlayableTrack}
+                isPlaying={playback.isPlaying}
+                onEnqueue={(track) => void playbackActions.enqueue([track.id])}
+                onPlay={(track) => playback.play(track.id)}
+                tracks={library.tracks}
+              />
             </section>
           ) : null}
 

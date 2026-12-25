@@ -163,11 +163,29 @@ right-aligned, rows are separated by 1px borders. `--muted` and `--error` modifi
 Title, one-paragraph explanation, and an uppercase note naming the milestone. The note is the honest
 signal that the screen is intentionally empty.
 
+### Interaction states
+
+Controls are disabled only when the backend cannot act on them: no track selected, no audio engine, no
+next track, unknown duration. A control is never disabled merely because a command is in flight, because
+`button:disabled` sets `cursor: not-allowed` and the user then sees the pointer turn into a "not allowed"
+symbol mid-click. Repeated commands are dropped by the playback store instead, and the bar says
+`Working…` while a request runs.
+
+### Volume and mute reach
+
+The player bar's volume slider and mute button drive the **Windows master volume and mute**, so they change the level of every application on the machine, and the Windows flyout moves SONO's slider in return. The tooltip spells this out (`volumeLabel` / `muteLabel` in `src/playback/controls.ts`). When Core Audio is unavailable SONO falls back to its own gain, the tooltip drops the system claim, and the rest of the bar behaves identically.
+
+The slider sends continuously while the pointer is down: the thumb follows a local draft, the sends are coalesced to one command in flight and always carry the newest value.
+
 ### Player bar (`.sono-player`)
 
 Fixed 92px bar: now-playing block on the left, transport plus timeline in the centre, volume and panel
-toggle on the right. Until the audio engine exists, transport controls are disabled and the timeline
-shows the real `0:00` position with an unknown duration (`--:--`).
+toggle on the right. Every control reflects backend state; with no desktop engine the controls are
+disabled and the bar says so instead of pretending to play.
+
+The row height is fixed, so nothing inside it may be sized as a percentage of the row: a fill-width
+cover with a square aspect ratio grows to the width of the whole now-playing column and pushes the
+transport out of the bar. The cover is a fixed 44px box (`Artwork` size `md`).
 
 ### Now playing panel (`.sono-panel`)
 
@@ -220,15 +238,24 @@ reported by the importer; when the total is unknown the bar stays empty rather t
 
 ### Artwork well (`.sono-artwork`)
 
-Square image container, `--sono-radius-sm` at 34px, `--sono-radius-md` at larger sizes. Without artwork
-it shows a surface well with a 35%-opacity note glyph: never generated or stock imagery. Images load
-when they scroll into view through a bounded LRU cache of object URLs.
+Square image container. Sizes are fixed: `sm` 34px (table rows), `md` 44px (player bar), `lg` 72px
+(now-playing panel), `fill` 100% of a parent that already has a size (album cards). `fill` is the only
+percentage size, because inside a flexible row it resolves against the whole row and the square aspect
+ratio then makes the cover taller than its container.
+
+Without artwork it shows a surface well with a 35%-opacity note glyph: never generated or stock imagery.
+Images load when they scroll into view through a bounded LRU cache of object URLs.
 
 ### Track table (`.sono-tracks`)
 
 Columns: index (track number, or an em dash), title with subtitle (album · format), artist, album,
-format, length. Rows are not clickable until playback exists. Missing files keep their row with a
-`Missing file` badge and muted title.
+format (5.5rem), length (7rem, right-aligned, tabular figures). Playable rows start playback on click
+and offer pause while their track plays. Missing files keep their row with a `Missing file` badge and
+muted title.
+
+Cells stay table cells. A `display` override on `td` or `th` takes the element out of the row box, so
+its background and border stop lining up with its neighbours and the row band breaks at that column;
+flex layout belongs on a wrapper inside the cell.
 
 ### Album grid (`.sono-albums`)
 

@@ -1,0 +1,31 @@
+{
+  "revision": 7,
+  "status": "playing",
+  "track": {
+    "trackId": "t1",
+    "title": "Midnight Drive",
+    "artistName": "Night Runner",
+    "albumTitle": "Neon",
+    "durationMs": 215000,
+    "hasArtwork": true,
+    "artworkMime": "image/png"
+  },
+  "positionMs": 4250,
+  "durationMs": 215000,
+  "volume": 1.0,
+  "muted": false,
+  "volumeSource": "system",
+  "queue": [
+    {
+      "trackId": "t1",
+      "title": "Midnight Drive",
+      "artistName": "Night Runner",
+      "albumTitle": "Neon",
+      "durationMs": 215000,
+      "hasArtwork": true,
+      "artworkMime": "image/png"
+    }
+  ],
+  "queueIndex": 0,
+  "error": null
+}

@@ -1,0 +1,104 @@
+name: Windows installer
+
+# Building the NSIS installer needs a Windows host: the MSVC linker, the Windows SDK,
+# and NSIS. This repository develops on Linux, so the installer is produced here and
+# downloaded as an artifact for testing.
+#
+# `workflow_dispatch` only works for a workflow that exists on the default branch. This
+# file lives on a feature branch, so the push trigger is what runs it today; the dispatch
+# entry starts working once the file reaches the default branch.
+on:
+  push:
+    branches: [milestone-3-playback]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    name: Windows x64 installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Check out the branch
+        uses: actions/checkout@v4
+
+      - name: Record the commit under test
+        shell: pwsh
+        run: |
+          $sha = (git rev-parse HEAD).Trim()
+          $short = (git rev-parse --short HEAD).Trim()
+          "COMMIT=$sha" >> $env:GITHUB_ENV
+          "SHORT_SHA=$short" >> $env:GITHUB_ENV
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value "Building commit ``$sha`` on ``${{ github.ref_name }}``."
+          Write-Host "Building commit $sha"
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Set up Rust (MSVC)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Build the NSIS installer
+        run: npm run desktop:build
+
+      - name: Verify the build output
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem -Path 'src-tauri/target/release/bundle/nsis' -Filter '*.exe' -File -ErrorAction SilentlyContinue)
+          if ($installers.Count -eq 0) { throw 'tauri build produced no NSIS installer' }
+          $portable = 'src-tauri/target/release/sono.exe'
+          if (-not (Test-Path $portable)) { throw "the release binary $portable is missing" }
+          Write-Host "Installer: $($installers[0].FullName) ($($installers[0].Length) bytes)"
+          Write-Host "Portable:  $portable"
+          Get-AuthenticodeSignature $installers[0].FullName | Select-Object Status | Format-List | Out-String | Write-Host
+          "INSTALLER_DIR=$($installers[0].DirectoryName)" >> $env:GITHUB_ENV
+
+      - name: Stage artefacts, checksums, and build info
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path staging | Out-Null
+          Copy-Item -Path $env:INSTALLER_DIR/*.exe -Destination staging/
+          Copy-Item -Path src-tauri/target/release/sono.exe -Destination staging/
+          @(
+            "commit: $env:COMMIT",
+            "branch: ${{ github.ref_name }}",
+            "run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}",
+            "built: ${{ runner.os }} runner at $(Get-Date -Format o)",
+            "",
+            "Compiled and packaged on a GitHub-hosted Windows runner.",
+            "Audio playback was NOT tested: the runner has no audio device.",
+            "The installer is unsigned, so Windows SmartScreen warns about an unknown publisher."
+          ) | Set-Content -Path staging/BUILD-INFO.txt
+          Get-FileHash -Path staging/*.exe -Algorithm SHA256 |
+            ForEach-Object { "$($_.Hash)  $([IO.Path]::GetFileName($_.Path))" } |
+            Set-Content -Path staging/SHA256SUMS.txt
+          Get-ChildItem staging | Select-Object Name, Length | Format-Table | Out-String | Write-Host
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: sono-windows-x64-${{ env.SHORT_SHA }}
+          path: staging/
+          retention-days: 14
+          if-no-files-found: error

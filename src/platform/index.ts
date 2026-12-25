@@ -15,4 +15,5 @@ export {
   type DesktopRuntimeInfo,
 } from './runtime';
 export { desktopLibrary, IMPORT_PROGRESS_EVENT } from './library';
+export { desktopPlayback, PLAYBACK_STATE_EVENT } from './playback';
 export { pickAudioFiles, pickMusicFolder, type PickedFiles } from './dialog';

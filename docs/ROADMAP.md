@@ -74,22 +74,51 @@ Not delivered in this milestone (honest gaps):
   differently; failures surface per file rather than being hidden.
 - Windows packaging and runtime behaviour remain untested.
 
-## Milestone 3 — Playback engine
+## Milestone 3 — Playback engine (in progress)
 
 **Scope**
 
-- Audio playback for local files (format support documented honestly), play/pause/seek/volume,
-  gapless-ish track transitions, queue management, shuffle and repeat.
+- Audio playback for local files, play/pause/seek/volume, gapless-ish track transitions, queue
+  management, shuffle and repeat.
 - Real `PlaybackState` driving `PlayerBar` and the now-playing panel; position updates from the audio
   element, never a timer pretending to play.
 - Media Session integration where the platform supports it.
 - Keyboard shortcuts.
+
+**Delivered in this milestone**
+
+- Rust audio engine on a dedicated worker thread (rodio 0.23 / cpal / Symphonia), with one output
+  stream for the app lifetime and typed commands for every transport action.
+- Queue with add, remove, clear, play-at-index, next, and previous; end-of-track advance; the
+  3-second "restart or go back" rule; volume and mute.
+- Real `PlaybackState` in the UI: the player bar, the now-playing panel, and the track lists all render
+  the backend snapshot. Position comes from the audio clock at 250 ms resolution.
+- Format gating: the UI disables Play for files the engine cannot decode, and the backend answers
+  `unsupported-format` naming the format.
+- Honest failure states: missing file, unreadable file, corrupt audio, no output device, device lost
+  mid-track, seek unsupported.
+- Transport keyboard shortcuts (Space, Ctrl+←/→, Ctrl+↑/↓, Ctrl+M) plus media-key handling where the
+  browser reports those keys; the shortcut list is shown in the now-playing panel.
+- 103 Rust tests and 80 frontend tests; the state machine is tested against a fake output so it runs
+  without a sound card.
+
+**Still open before this milestone can be marked done**
+
+- Windows verification with real audio output. `docs/WINDOWS_PLAYBACK_CHECKLIST.md` lists the exact
+  steps and has not been executed yet.
+- Gapless transitions: the next track is decoded when the current one ends, so there is a short gap.
+- Shuffle and repeat: the preference fields exist, the engine plays the queue once, in order.
+- Media Session / SMTC integration: not implemented, so the Windows media overlay and the hardware
+  media keys do not control SONO yet.
+- Queue persistence: the queue lives in memory and is empty after a restart, which is why the
+  roadmap exit criterion about the database is not met.
 
 **Exit criteria**
 
 - Controls enable only when a track is loaded; timeline reflects the real position.
 - Queue operations are reflected in the database (current queue persisted).
 - Playback works with the network disabled.
+- Windows checklist executed and recorded.
 
 ## Milestone 4 — Playlists
 

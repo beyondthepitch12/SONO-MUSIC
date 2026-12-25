@@ -4,7 +4,7 @@ version = "0.1.0"
 description = "SONO — YOUR MUSIC. OFFLINE."
 authors = ["SONO contributors"]
 edition = "2021"
-rust-version = "1.85"
+rust-version = "1.87"
 # Code is MIT; the SONO name, wordmark, wave symbol, and brand assets are excluded.
 # See LICENSE and docs/BRAND.md.
 license = "MIT"
@@ -26,6 +26,36 @@ walkdir = "2.5.1"
 sha2 = "0.10.9"
 uuid = { version = "1.20.0", features = ["v4"] }
 tauri-plugin-dialog = "2.7.3"
+# Playback: rodio owns the CPAL output stream and decodes through Symphonia.
+# Recording, dither and noise features are off; only the codecs SONO plays are on.
+rodio = { version = "0.23", default-features = false, features = [
+  "playback",
+  "mp3",
+  "flac",
+  "wav",
+  "vorbis",
+  "mp4",
+  "symphonia-aiff",
+  "symphonia-alac",
+] }
+
+# Windows master volume. `IAudioEndpointVolume` on the default render endpoint is
+# the control the Windows flyout moves, so SONO's slider and the machine stay in
+# step. The version matches the one cpal already pulls in, and the features are
+# the minimum for the enumerator, the endpoint interface and `IMMDevice::Activate`.
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Media_Audio",
+  "Win32_Media_Audio_Endpoints",
+  "Win32_System_Com",
+  "Win32_System_Com_StructuredStorage",
+  "Win32_System_Variant",
+] }
+
+[dev-dependencies]
+# Used by the playback contract test, which pins the JSON shape the UI parses.
+serde_json = "1"
 
 [features]
 # Enabled by `tauri build` so the app loads the bundled frontend instead of the dev server.

@@ -20,7 +20,15 @@ otherwise.
   search it locally.
 - Remember music folders between launches, rescan them, and mark files that have disappeared as
   missing instead of deleting their records.
-- Run fully offline; importing, browsing, and searching never touch the network.
+- Play local files through a real audio engine: play, pause, seek, volume, mute, next, previous, and a
+  queue you can add to, reorder by removing, or clear. Position comes from the audio clock, not a
+  timer.
+- Control playback from the keyboard: `Space`, `Ctrl + ←/→`, `Ctrl + ↑/↓`, and `Ctrl + M`.
+- Share one volume with Windows: on the desktop build the player bar's slider and mute button are the
+  Windows master volume and mute, so they stay in step with the tray flyout and the media keys — and they
+  therefore change the level of the whole PC. If the system control cannot be opened, SONO falls back to
+  its own gain and says so. See `docs/ARCHITECTURE.md`.
+- Run fully offline; importing, browsing, searching, and playback never touch the network.
 
 ---
 
@@ -49,16 +57,18 @@ otherwise.
 | Build tool | Vite 8 | Fast dev server and small production bundles |
 | Local data | SQLite via `rusqlite` (bundled) | Single-file database, real migrations, no server |
 | Styling | Plain CSS with design tokens | No CSS framework weight; tokens keep the identity consistent |
+| Audio | rodio 0.23 → cpal (WASAPI) + Symphonia | Pure-Rust decoding, one output stream, seek and position support |
 | Tests | Vitest (TypeScript), `cargo test` (Rust) | Fast, dependency-light test runners |
 
 ## Requirements
 
 - Node.js 22.12 or newer (24.x recommended) and npm 10+.
-- Rust 1.77.2 or newer with the platform toolchain.
+- Rust 1.87 or newer with the platform toolchain.
 - Windows: Microsoft C++ Build Tools, WebView2 runtime (preinstalled on Windows 10/11), and the
   `x86_64-pc-windows-msvc` Rust toolchain. See [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 - Linux (development only): `libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `librsvg2-dev`,
-  `libayatana-appindicator3-dev`, `libxdo-dev`, `build-essential`, `pkg-config`, `libssl-dev`.
+  `libayatana-appindicator3-dev`, `libxdo-dev`, `build-essential`, `pkg-config`, `libssl-dev`,
+  `libasound2-dev` (ALSA headers for the audio backend).
 
 ## Quick start
 
@@ -90,7 +100,7 @@ cd src-tauri && cargo test
 │   ├── platform/            # The only place that talks to Tauri
 │   ├── providers/           # Music provider contracts and registry
 │   ├── library/             # Local library: contracts, parsing, hooks — Milestone 2
-│   ├── playback/            # Audio playback and queue — Milestone 3
+│   ├── playback/            # Playback contract, store, queue UI glue — Milestone 3
 │   ├── playlists/           # Playlist management — Milestone 4
 │   ├── downloads/           # Download queue — Milestone 5
 │   ├── discovery/           # Search and discovery
@@ -100,7 +110,7 @@ cd src-tauri && cargo test
 │   ├── storage/             # Frontend repository interfaces over SQLite
 │   ├── theme/               # Design tokens, base styles, shared primitives
 │   └── ui/                  # Layout components and screens
-├── src-tauri/               # Rust core: window, SQLite, commands
+├── src-tauri/               # Rust core: window, SQLite, audio engine, commands
 │   ├── migrations/          # Versioned SQL schema
 │   ├── capabilities/        # Tauri permission grants
 │   └── icons/               # Application icons (placeholder until brand assets land)
@@ -119,6 +129,9 @@ cd src-tauri && cargo test
 - [docs/BRAND.md](docs/BRAND.md) — what the MIT licence covers, and the all-rights-reserved brand assets.
 - [docs/LICENSE_DECISION.md](docs/LICENSE_DECISION.md) — the approved licence decision and its reasoning.
 - [docs/CHANGELOG.md](docs/CHANGELOG.md) — milestone-by-milestone record of what actually shipped.
+- [docs/WINDOWS_PLAYBACK_CHECKLIST.md](docs/WINDOWS_PLAYBACK_CHECKLIST.md) — manual audio verification
+  on Windows, with a result per step. The five system-volume steps passed on real hardware against
+  `ad18b1b`; the transport, device-change, and process-exit steps are still unrun.
 
 ## Licence
 
