@@ -163,6 +163,14 @@ right-aligned, rows are separated by 1px borders. `--muted` and `--error` modifi
 Title, one-paragraph explanation, and an uppercase note naming the milestone. The note is the honest
 signal that the screen is intentionally empty.
 
+### Interaction states
+
+Controls are disabled only when the backend cannot act on them: no track selected, no audio engine, no
+next track, unknown duration. A control is never disabled merely because a command is in flight, because
+`button:disabled` sets `cursor: not-allowed` and the user then sees the pointer turn into a "not allowed"
+symbol mid-click. Repeated commands are dropped by the playback store instead, and the bar says
+`Working…` while a request runs.
+
 ### Player bar (`.sono-player`)
 
 Fixed 92px bar: now-playing block on the left, transport plus timeline in the centre, volume and panel

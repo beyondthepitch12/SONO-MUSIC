@@ -48,6 +48,24 @@ Changed
   honour yet.
 - CI installs `libasound2-dev` and runs `cargo clippy --all-targets -- -D warnings`.
 
+Fixed during the second Windows validation
+
+- The volume slider did not behave like a volume control. Three causes, all in the bar:
+  the slider was disabled until a track was selected, so choosing a level before pressing play did nothing;
+  while muted it was pinned at zero, so dragging it moved the backend value but the audio stayed silent and
+  the thumb snapped back; and the local draft was cleared the moment the request was sent, so the thumb
+  jumped to the old level for the length of the round-trip. The volume is now available whenever the engine
+  is, a change made while muted unmutes first, and a draft stays on screen until the backend answers.
+  Verified backend behaviour: the worker applies a volume to the device immediately, re-applies it to a
+  freshly opened device, and keeps it across tracks (`a_reopened_device_keeps_the_volume_the_user_chose`).
+- Every transport button showed the "not allowed" cursor for the length of each click. `pending` was part of
+  `canPlay`, so starting a command disabled the three transport buttons (and the seek slider) until the
+  worker replied; `button:disabled { cursor: not-allowed }` then replaced the pointer under the mouse, and
+  clicks made during that window were swallowed. Availability now depends only on what the backend can act
+  on, and a repeated request is dropped by an in-flight guard in the store instead of disabling the button,
+  so a double click cannot restart a track.
+- The seek bar showed the same snap-back as the volume bar: the draft was cleared before the reply arrived.
+
 Fixed during Windows validation
 
 - The player bar rendered as a large empty rectangle with no track, transport, or progress, only once a

@@ -60,39 +60,70 @@ function start(): void {
   }
   started = true;
   desktopPlayback.subscribe(applyPlaybackState);
-  void run((service) => service.getState());
+  void run('state', (service) => service.getState());
 }
 
+/**
+ * The command whose answer is still outstanding, by the key of the request.
+ *
+ * Controls stay enabled while a command runs, so a held or double-clicked button
+ * would otherwise send the same request twice: two `playTrack` calls restart the
+ * track that had just started. Repeating the identical request is dropped;
+ * different requests still go out, because the worker applies them in order.
+ */
+let inFlight: string | null = null;
+
 async function run(
+  key: string,
   operation: (service: PlaybackService) => Promise<Result<PlaybackState, SonoError>>,
 ): Promise<void> {
-  setView(withPending(view, true));
-  const result = await operation(desktopPlayback);
-  if (result.ok) {
-    const next = withPending(withActionError(applySnapshot(view, result.value), null), false);
-    setView(next);
+  if (inFlight === key) {
     return;
   }
-  setView(withPending(withActionError(view, result.error), false));
+  inFlight = key;
+  setView(withPending(view, true));
+  try {
+    const result = await operation(desktopPlayback);
+    if (result.ok) {
+      const next = withPending(withActionError(applySnapshot(view, result.value), null), false);
+      setView(next);
+      return;
+    }
+    setView(withPending(withActionError(view, result.error), false));
+  } finally {
+    inFlight = null;
+    // A service that rejects instead of returning an error must not leave the
+    // bar saying "Working…" forever.
+    setView(withPending(view, false));
+  }
 }
 
 export const playbackActions = {
-  playTrack: (trackId: TrackId): Promise<void> => run((service) => service.playTrack(trackId)),
+  playTrack: (trackId: TrackId): Promise<void> =>
+    run(`play:${trackId}`, (service) => service.playTrack(trackId)),
   playTracks: (trackIds: readonly TrackId[], startIndex: number): Promise<void> =>
-    run((service) => service.playTracks(trackIds, startIndex)),
-  playQueueIndex: (index: number): Promise<void> => run((service) => service.playQueueIndex(index)),
-  enqueue: (trackIds: readonly TrackId[]): Promise<void> => run((service) => service.enqueue(trackIds)),
-  removeFromQueue: (index: number): Promise<void> => run((service) => service.removeFromQueue(index)),
-  clearQueue: (): Promise<void> => run((service) => service.clearQueue()),
-  next: (): Promise<void> => run((service) => service.next()),
-  previous: (): Promise<void> => run((service) => service.previous()),
-  stop: (): Promise<void> => run((service) => service.stop()),
-  seek: (positionMs: number): Promise<void> => run((service) => service.seek(positionMs)),
-  setVolume: (volume: number): Promise<void> => run((service) => service.setVolume(volume)),
-  setMuted: (muted: boolean): Promise<void> => run((service) => service.setMuted(muted)),
+    run(`play-many:${startIndex}`, (service) => service.playTracks(trackIds, startIndex)),
+  playQueueIndex: (index: number): Promise<void> =>
+    run(`queue-play:${index}`, (service) => service.playQueueIndex(index)),
+  enqueue: (trackIds: readonly TrackId[]): Promise<void> =>
+    run('enqueue', (service) => service.enqueue(trackIds)),
+  removeFromQueue: (index: number): Promise<void> =>
+    run(`dequeue:${index}`, (service) => service.removeFromQueue(index)),
+  clearQueue: (): Promise<void> => run('clear-queue', (service) => service.clearQueue()),
+  next: (): Promise<void> => run('next', (service) => service.next()),
+  previous: (): Promise<void> => run('previous', (service) => service.previous()),
+  stop: (): Promise<void> => run('stop', (service) => service.stop()),
+  seek: (positionMs: number): Promise<void> =>
+    run(`seek:${positionMs}`, (service) => service.seek(positionMs)),
+  setVolume: (volume: number): Promise<void> =>
+    run(`volume:${volume}`, (service) => service.setVolume(volume)),
+  setMuted: (muted: boolean): Promise<void> =>
+    run(`mute:${muted}`, (service) => service.setMuted(muted)),
   /** Pause when playing, resume otherwise. The backend decides, not the UI. */
   toggle: (): Promise<void> =>
-    run((service) => (view.playback.status === 'playing' ? service.pause() : service.resume())),
+    run('toggle', (service) =>
+      view.playback.status === 'playing' ? service.pause() : service.resume(),
+    ),
   dismissError: (): void => {
     setView(withActionError(view, null));
   },

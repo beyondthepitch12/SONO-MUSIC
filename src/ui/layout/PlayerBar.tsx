@@ -1,7 +1,8 @@
 import { useState } from 'react';
 
 import { formatDuration } from '@/core/time';
-import { canControl, hasNext, hasPrevious } from '@/playback';
+import { hasNext, hasPrevious } from '@/playback';
+import { controlAvailability, displayedVolume, needsUnmute } from '@/playback/controls';
 import { playbackActions, usePlayback } from '@/playback/store';
 import { Artwork } from '@/ui/components/Artwork';
 import { Icon } from '@/ui/components/Icon';
@@ -28,7 +29,13 @@ function subtitleFor(track: { artistName: string | null; albumTitle: string | nu
  *
  * Every control reflects backend state. The position shown comes from the audio
  * worker; while the user drags the seek bar the draft value is shown locally and
- * sent once on release, so the slider does not fight the position updates.
+ * sent once on release, so the slider does not fight the position updates. A
+ * draft stays on screen until the backend has answered, so the thumb never jumps
+ * back to the old value for the length of a round-trip.
+ *
+ * Controls are disabled only when the backend cannot act (no track, no engine),
+ * never while a command is in flight: a disabled button takes the pointer away
+ * from the user mid-click and turns the cursor into "not allowed".
  */
 export function PlayerBar({ isPanelOpen, onTogglePanel }: PlayerBarProps) {
   const { playback, actionError, pending, unavailable } = usePlayback();
@@ -38,30 +45,44 @@ export function PlayerBar({ isPanelOpen, onTogglePanel }: PlayerBarProps) {
   const track = playback.track;
   const duration = playback.durationMs;
   const position = seekDraft ?? playback.positionMs;
-  const volume = volumeDraft ?? (playback.muted ? 0 : playback.volume);
+  const volume = displayedVolume(playback.volume, playback.muted, volumeDraft);
   const isPlaying = playback.status === 'playing';
-  const canPlay = canControl(playback) && !pending && !unavailable;
-  const canSeek = canPlay && duration !== null && duration > 0;
+  const availability = controlAvailability(playback, unavailable);
+  const canPlay = availability.transport;
+  const canSeek = availability.seek;
   const hasTrack = track !== null;
 
   const message = unavailable
     ? 'Playback needs the SONO desktop app. The browser preview has no audio engine.'
     : (actionError?.message ?? playback.error?.message ?? null);
 
-  function commitSeek(): void {
-    if (seekDraft === null) {
-      return;
-    }
-    void playbackActions.seek(seekDraft);
-    setSeekDraft(null);
+  /** Clears a draft only if the user has not moved it again meanwhile. */
+  function clearDraft(
+    draft: number,
+    setDraft: (update: (current: number | null) => number | null) => void,
+  ): void {
+    setDraft((current) => (current === draft ? null : current));
   }
 
-  function commitVolume(): void {
-    if (volumeDraft === null) {
+  async function commitSeek(): Promise<void> {
+    const draft = seekDraft;
+    if (draft === null) {
       return;
     }
-    void playbackActions.setVolume(volumeDraft);
-    setVolumeDraft(null);
+    await playbackActions.seek(draft);
+    clearDraft(draft, setSeekDraft);
+  }
+
+  async function commitVolume(): Promise<void> {
+    const draft = volumeDraft;
+    if (draft === null) {
+      return;
+    }
+    if (needsUnmute(draft, playback.muted)) {
+      await playbackActions.setMuted(false);
+    }
+    await playbackActions.setVolume(draft);
+    clearDraft(draft, setVolumeDraft);
   }
 
   return (
@@ -130,8 +151,8 @@ export function PlayerBar({ isPanelOpen, onTogglePanel }: PlayerBarProps) {
             max={duration ?? 0}
             min={0}
             onChange={(event) => setSeekDraft(Number(event.target.value))}
-            onKeyUp={commitSeek}
-            onPointerUp={commitSeek}
+            onKeyUp={() => void commitSeek()}
+            onPointerUp={() => void commitSeek()}
             step={250}
             type="range"
             value={Math.min(position, duration ?? 0)}

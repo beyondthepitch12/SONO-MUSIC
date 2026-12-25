@@ -77,7 +77,7 @@ plugin, so the browser preview cannot open it. Test import and rescan with `npm 
 | --- | --- | --- |
 | `npm run typecheck` | `tsc --noEmit` for app and node configs | Yes |
 | `npm run lint` | ESLint over the repository | Yes |
-| `npm test` | Vitest unit tests (13 files, 99 tests) | Yes |
+| `npm test` | Vitest unit tests (14 files, 113 tests) | Yes |
 | `npm run build` | `tsc -b` plus Vite production bundle into `dist/` | Yes |
 | `cd src-tauri && cargo check --all-targets` | Rust type check, warning-free | Yes |
 | `cd src-tauri && cargo clippy --all-targets -- -D warnings` | Rust lints, warnings denied (also in CI) | Yes |

@@ -364,6 +364,31 @@ fn volume_applies_to_the_next_track() {
 }
 
 #[test]
+fn a_reopened_device_keeps_the_volume_the_user_chose() {
+    // The UI shows `volume` from the snapshot, so a device that reopens at full
+    // volume would leave the slider and the speakers disagreeing.
+    let (mut session, fake) = session();
+    play(&mut session, 1, 0);
+    session
+        .request(PlaybackRequest::SetVolume { volume: 0.25 })
+        .expect("set volume");
+
+    session
+        .request(PlaybackRequest::Shutdown)
+        .expect("release the device");
+    assert_eq!(fake.state().volume, 0.25, "the chosen volume is remembered");
+
+    let snapshot = play(&mut session, 1, 0);
+    assert_eq!(snapshot.volume, 0.25);
+    assert_eq!(
+        fake.state().volume,
+        0.25,
+        "a fresh output starts at the chosen volume"
+    );
+    assert!(fake.state().playing);
+}
+
+#[test]
 fn removing_the_current_track_stops_playback() {
     let (mut session, fake) = session();
     play(&mut session, 3, 1);
