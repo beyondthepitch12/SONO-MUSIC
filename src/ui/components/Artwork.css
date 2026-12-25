@@ -9,17 +9,26 @@
   background-color: var(--sono-color-surface);
 }
 
+/* Every size except `fill` is a fixed box, because a percentage width inside a
+   flexible row resolves against the whole row and the square aspect ratio then
+   makes the cover taller than the container that holds it. */
 .sono-artwork[data-size='sm'] {
   width: 34px;
 }
 
 .sono-artwork[data-size='md'] {
-  width: 100%;
+  width: 44px;
   border-radius: var(--sono-radius-md);
 }
 
 .sono-artwork[data-size='lg'] {
   width: 72px;
+  border-radius: var(--sono-radius-md);
+}
+
+/* Fills a parent that already has a size, such as an album card. */
+.sono-artwork[data-size='fill'] {
+  width: 100%;
   border-radius: var(--sono-radius-md);
 }
 

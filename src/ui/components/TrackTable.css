@@ -85,24 +85,40 @@
   white-space: nowrap;
 }
 
-.sono-tracks__format,
-.sono-tracks__duration {
+/* These stay table cells. Changing a cell's display makes it stop participating
+   in the row box, so its background and border no longer line up with its
+   neighbours; the flex layout lives on the inner span instead. */
+.sono-tracks__format {
+  width: 5.5rem;
   font-size: var(--sono-font-size-xs);
   color: var(--sono-color-text-muted);
   white-space: nowrap;
 }
 
 .sono-tracks__duration {
+  width: 7rem;
+  font-size: var(--sono-font-size-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--sono-color-text-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.sono-tracks th.sono-tracks__duration {
+  text-align: right;
+}
+
+.sono-tracks__duration-inner {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: var(--sono-space-2);
-  font-variant-numeric: tabular-nums;
 }
 
 .sono-tracks__queue {
   display: grid;
   place-items: center;
+  flex: none;
   width: 20px;
   height: 20px;
   border-radius: var(--sono-radius-pill);

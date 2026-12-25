@@ -18,6 +18,7 @@ import {
 } from '@/library/format';
 import { Artwork } from '@/ui/components/Artwork';
 import { Icon } from '@/ui/components/Icon';
+import { playButtonIcon } from '@/ui/components/playbackIcon';
 import './TrackTable.css';
 
 export interface TrackTableProps {
@@ -92,11 +93,7 @@ export function TrackTable({
                       }}
                       type="button"
                     >
-                      {isCurrent ? (
-                        <Icon name={isPlaying ? 'volume' : 'pause'} size={12} />
-                      ) : (
-                        <Icon name="play" size={12} />
-                      )}
+                      <Icon name={playButtonIcon(isCurrent, isPlaying)} size={12} />
                     </button>
                   ) : (
                     (track.trackNumber ?? '—')

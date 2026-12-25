@@ -33,8 +33,9 @@ Added
   that ignores text fields and focused buttons, plus a shortcut list in the now-playing panel.
 - 62 new Rust tests (107 total) covering the queue, the state machine, every failure path, the
   `loading`-before-`playing` guarantee, real WAV decoding and seeking, and the payload contract the UI
-  parses; 33 new frontend tests (85 total) for payload validation, the revision guard, format gating,
-  shortcut resolution, and applying an engine snapshot to the player.
+  parses; 47 new frontend tests (99 total) for payload validation, the revision guard, format gating,
+  shortcut resolution, applying an engine snapshot to the player, the row play button, and the artwork
+  and table-cell layout contracts.
 
 Changed
 
@@ -49,6 +50,19 @@ Changed
 
 Fixed during Windows validation
 
+- The player bar rendered as a large empty rectangle with no track, transport, or progress, only once a
+  track was loaded. `Artwork` size `md` was `width: 100%`, and in the flexible now-playing column that
+  resolved to the full column width (722 px at 1920), which with the square aspect ratio became a
+  722x722 px cover inside a 93 px bar. The cover took all the width, so the title block measured 0 px,
+  and the oversized item pushed the transport and timeline below the bar, where the shell clipped them.
+  Sizes are now fixed boxes (`sm` 34, `md` 44, `lg` 72) and `fill` is the only percentage size, used by
+  the album cards whose parent already has a width.
+- The track table's Length column had a shorter background and border than its neighbours. The cell was
+  `display: flex`, which removes a `td` from the row box, so its height stopped matching the row. The
+  cell is a table cell again, the flex layout moved to an inner span, and Format and Length have fixed
+  widths so the two columns line up in every row.
+- The play button in a table row showed a speaker while its own label said "Pause", and a pause icon for
+  a paused track. It now shows pause while its track plays and play otherwise.
 - The player showed "nothing playing" while audio was playing. The frontend validates every snapshot
   before it may repaint the player, and its queue entry required `hasArtwork` and `artworkMime` while the
   Rust `QueueEntry` sent neither. Every snapshot produced once playback started therefore failed

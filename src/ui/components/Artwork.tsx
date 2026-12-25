@@ -9,6 +9,11 @@ import './Artwork.css';
 /**
  * Album or track artwork.
  *
+ * `sm`, `md`, and `lg` are fixed boxes. `fill` takes the width of its parent and
+ * is only correct where the parent already has a size, such as an album card: in
+ * a flexible row the percentage resolves against the whole row and the square
+ * aspect ratio then makes the cover taller than the row.
+ *
  * The cache key includes the MIME type so a re-imported cover with a different
  * format cannot display stale bytes. Images load when they scroll into view;
  * tracks without embedded art keep the neutral SONO placeholder instead of a
@@ -31,7 +36,7 @@ const cache = createArtworkCache({
   capacity: 64,
 });
 
-export type ArtworkSize = 'sm' | 'md' | 'lg';
+export type ArtworkSize = 'sm' | 'md' | 'lg' | 'fill';
 
 export interface ArtworkProps {
   readonly trackId: TrackId | null;

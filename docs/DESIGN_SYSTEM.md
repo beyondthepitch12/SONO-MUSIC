@@ -166,8 +166,12 @@ signal that the screen is intentionally empty.
 ### Player bar (`.sono-player`)
 
 Fixed 92px bar: now-playing block on the left, transport plus timeline in the centre, volume and panel
-toggle on the right. Until the audio engine exists, transport controls are disabled and the timeline
-shows the real `0:00` position with an unknown duration (`--:--`).
+toggle on the right. Every control reflects backend state; with no desktop engine the controls are
+disabled and the bar says so instead of pretending to play.
+
+The row height is fixed, so nothing inside it may be sized as a percentage of the row: a fill-width
+cover with a square aspect ratio grows to the width of the whole now-playing column and pushes the
+transport out of the bar. The cover is a fixed 44px box (`Artwork` size `md`).
 
 ### Now playing panel (`.sono-panel`)
 
@@ -220,15 +224,24 @@ reported by the importer; when the total is unknown the bar stays empty rather t
 
 ### Artwork well (`.sono-artwork`)
 
-Square image container, `--sono-radius-sm` at 34px, `--sono-radius-md` at larger sizes. Without artwork
-it shows a surface well with a 35%-opacity note glyph: never generated or stock imagery. Images load
-when they scroll into view through a bounded LRU cache of object URLs.
+Square image container. Sizes are fixed: `sm` 34px (table rows), `md` 44px (player bar), `lg` 72px
+(now-playing panel), `fill` 100% of a parent that already has a size (album cards). `fill` is the only
+percentage size, because inside a flexible row it resolves against the whole row and the square aspect
+ratio then makes the cover taller than its container.
+
+Without artwork it shows a surface well with a 35%-opacity note glyph: never generated or stock imagery.
+Images load when they scroll into view through a bounded LRU cache of object URLs.
 
 ### Track table (`.sono-tracks`)
 
 Columns: index (track number, or an em dash), title with subtitle (album · format), artist, album,
-format, length. Rows are not clickable until playback exists. Missing files keep their row with a
-`Missing file` badge and muted title.
+format (5.5rem), length (7rem, right-aligned, tabular figures). Playable rows start playback on click
+and offer pause while their track plays. Missing files keep their row with a `Missing file` badge and
+muted title.
+
+Cells stay table cells. A `display` override on `td` or `th` takes the element out of the row box, so
+its background and border stop lining up with its neighbours and the row band breaks at that column;
+flex layout belongs on a wrapper inside the cell.
 
 ### Album grid (`.sono-albums`)
 
